@@ -1,0 +1,38 @@
+# Phase 5 confusion rerun: seed 0 of two lam=1 arms, same stream as Phase 4, new results folder.
+# QUESTION: is degradation with a balanced marginal a systematic wrong mapping (c=1.1 error 0.916, above chance 0.9)?
+# PREDICTIONS written BEFORE this rerun (NOT blind: the original errors were already seen). Thresholds chosen a priori here.
+# Matrix: LAST cycle of confusion_by_cycle.npy [cycle, true, pred], each true-class row normalised to sum 1.
+#   P1 (tent_im_sgd_lam1_c1p1): NOT a stable permutation-like mapping. Fewer than 5 of 10 rows have an
+#      off-diagonal entry >= 0.30. If 5 or more rows do, P1 fails (evidence for a systematic wrong mapping).
+#      If all entries lie in [0.05, 0.20], call it near-uninformative; otherwise report it as mixed.
+#   P2 (tent_im_lam1, control, weak test): the diagonal is the largest entry in at least 8 of 10 rows.
+#   D  (determinism): per-cycle errors reproduce the original seed-0 runs in results/stream_tent. Report any difference.
+# LIMIT: a cycle matrix pools 15 corruptions while weights change, so a mapping that drifts within the cycle can look
+# diffuse. A diffuse matrix does not rule that out.
+# Run:  python scripts/run_stream.py --config configs/stream_confusion_rerun.yaml     (~45 min on RTX 2050)
+experiment:
+  name: confusion_rerun
+  seeds: [0]
+  skip_existing: true
+
+data:
+  root: data_cache/CIFAR-10-C
+
+model:
+  source: checkpoint
+  checkpoint: checkpoints/resnet18_cifar10_seed0.pt
+  name: null
+  models_dir: models
+
+stream:
+  batch_size: 200
+  num_corruptions: 15
+  severity: 5
+  num_cycles: 10
+  shuffle: true
+  max_steps: null
+
+methods: [tent_im_sgd_lam1_c1p1, tent_im_lam1]
+tta:
+  tent_im_sgd_lam1_c1p1: {kind: tent, optimizer: sgd, lr: 0.3143, lam: 1.0, momentum: 0.0, weight_decay: 0.0, steps: 1}
+  tent_im_lam1: {kind: tent, optimizer: adam, lr: 1.0e-3, lam: 1.0, betas: [0.9, 0.999], weight_decay: 0.0, steps: 1}
