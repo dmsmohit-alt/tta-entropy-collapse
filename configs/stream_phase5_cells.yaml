@@ -1,0 +1,48 @@
+# Phase 5 INFORMED (post-hoc) cells: (lam 1, T 150) and (lam 1, T 550), severity 5, seeds 0-2, Adam lr 1e-3, same batches as every other stream_tent run.
+# STATUS: exploratory. These cells were chosen AFTER seeing the severity-5 results (T 100/150 plateau, factorial). They are extra points, not tuned values: the main table keeps the
+# a-priori / selected cell (lam 1, T 250). Many T values have now been looked at on the severity-5 streams; report all of them, not the best.
+# Known numbers (3-seed means, overall error): BN-adapt 0.2256; lam 0: T150 0.1941, T250 0.2033, T350 0.2169, T500 0.2300, T1000 0.2862; lam 1: T250 0.1876, T1000 0.1979 (no reset 0.2632).
+# effect(T) = err(lam 0, T) - err(lam 1, T): effect(250) = +0.0156, effect(1000) = +0.0884, effect(no reset) = 0.6895 - 0.2632 = +0.4263 (very large because lam 0 collapses).
+# PREDICTIONS (before the runs; commit first; derived by interpolating effect(T), assuming effect grows with T: three points only, an assumption):
+#   (lam 1, T 150):  err = err(lam 0, T150) - effect(150) = 0.1941 - effect(150), with effect(150) between 0 and effect(250) = 0.0156.
+#     P1: overall error in [0.178, 0.194] (centre 0.186, effect about +0.008).
+#     P2: effect(150) between 0 and +0.019 on the 3-seed mean (0.019 = effect(250) + 0.003) and not negative in 2 or more seeds. FALSIFIED if effect(150) > 0.019 (the marginal term helps more in
+#         shorter windows than in 250-step windows: the 'effect grows with T' assumption fails) or if it is <= 0 in 2 or more seeds (no help at short windows).
+#     P3: gap to (lam 1, T 250) = 0.1876 lies in [-0.009, +0.006] (centre -0.0016). NO prediction on the sign: the plateau argument of the lam 0 profile cannot rank them.
+#   (lam 1, T 550):  two estimates, 0.1917 (linear in T between the lam 1 values at T 250 and 1000) and 0.1909 (lam 0 interpolation 0.2356 minus linear effect 0.0447).
+#     P4: overall error in [0.185, 0.198] (centre 0.191), better than BN-adapt in 3 of 3 seeds, and between (lam 1, T 250) and (lam 1, T 1000) within 0.003: 0.1846 <= err <= 0.2009.
+#     P5 (needs rdumb_T550, defined below, not in the default list): err(lam 0, T 550) in [0.228, 0.245] (centre 0.2356: between T 500 = 0.2300 and T 1000 = 0.2862, linear), so
+#         effect(550) in [0.0156, 0.0884] (centre 0.0447) and effect(250) <= effect(550) <= effect(1000) on the 3-seed means. FALSIFIED if effect(550) is outside [0.0156 - 0.003, 0.0884 + 0.003].
+#     P6 (lam 1 s-profile; T 550 is an IDENTIFIABLE design, design-check: 1 block): python scripts/error_vs_steps_since_reset.py --exp-dir results/stream_tent --methods tent_im_lam1_T550 --ref bn_adapt --bin 25 --decompose
+#         the corruption-adjusted profile (22 bins of 25) is negative in at least 20 of 22 bins and has NO lasting break-even before s = 550. Basis: the no-reset lam 1 run has its first positive trailing-150 mean
+#         only at step 574 (corruption confounded) and its cycle means are negative until about step 1600 (interpolated). FALSIFIED if a lasting break-even exists at s < 550.
+# Cost: 6 runs x ~22 min = ~2.2 h.  Run:  python scripts/run_stream.py --config configs/stream_phase5_cells.yaml
+#   lam 0 reference for T 550 (3 runs, ~66 min):  python scripts/run_stream.py --config configs/stream_phase5_cells.yaml "methods=[rdumb_T550]"
+#   effects:  python scripts/factorial_effects.py --exp-dir results/stream_tent --extra 150:rdumb_T150:tent_im_lam1_T150 550:rdumb_T550:tent_im_lam1_T550
+experiment:
+  name: stream_tent
+  seeds: [0, 1, 2]
+  skip_existing: true
+
+data:
+  root: data_cache/CIFAR-10-C
+
+model:
+  source: checkpoint
+  checkpoint: checkpoints/resnet18_cifar10_seed0.pt
+  name: null
+  models_dir: models
+
+stream:
+  batch_size: 200
+  num_corruptions: 15
+  severity: 5
+  num_cycles: 10
+  shuffle: true
+  max_steps: null
+
+methods: [tent_im_lam1_T150, tent_im_lam1_T550]
+tta:
+  tent_im_lam1_T150: {kind: tent, optimizer: adam, lr: 1.0e-3, betas: [0.9, 0.999], weight_decay: 0.0, steps: 1, lam: 1.0, reset_every: 150}
+  tent_im_lam1_T550: {kind: tent, optimizer: adam, lr: 1.0e-3, betas: [0.9, 0.999], weight_decay: 0.0, steps: 1, lam: 1.0, reset_every: 550}
+  rdumb_T550: {kind: tent, optimizer: adam, lr: 1.0e-3, betas: [0.9, 0.999], weight_decay: 0.0, steps: 1, lam: 0.0, reset_every: 550}

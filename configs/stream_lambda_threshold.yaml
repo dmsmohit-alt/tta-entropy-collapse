@@ -1,0 +1,40 @@
+# Phase 5: lambda THRESHOLD in the real network: lam in {0.01, 0.03}, severity 5, seed 0, no reset, Adam lr 1e-3 (same stream as every other seed-0 run in results/stream_tent).
+# Known on this stream (seed 0 where stated): lam 0 (TENT): collapse in 3/3 seeds, start 4584 +/- 1455 steps (3 seeds; the seed-0 value is in results/stream_tent/tent/*_seed0/summary.json);
+# lam 0.1: overall 0.2753, no marginal collapse, degradation onset cycle 2; lam 0.5: 0.2447 (onset 4); lam 1: 0.2632 (3 seeds, onset 2/4/3); lam 2: 0.2928 (onset 2).
+# Toy theory says collapse returns below a critical lam_c (alpha_J = alpha_L + lam K s^2); the scale of lam_c in the real network is NOT derived: only the direction is tested here.
+# PREDICTIONS (before the runs; commit first):
+#   P1: lam 0.03 does NOT show marginal collapse (top_frac rule) in 10 cycles. (Moderate confidence: lam 0.1 does not.)
+#   P2: monotone delay: the collapse start of lam 0.01 (or 'never') is >= the seed-0 collapse start of lam 0 (TENT); no claim whether lam 0.01 collapses at all within 7500 steps.
+#   P3: both runs are worse than BN-adapt overall (> 0.2256) with degradation onset (delta 0.01 vs BN-adapt) at cycle <= 2, and overall error is non-decreasing as lam falls:
+#      err(0.03) >= 0.2753 - 0.01 and err(0.01) >= err(0.03) - 0.01 (if a run collapses, its error is far above both, so this holds trivially).
+#   FALSIFIED if lam 0.03 collapses while lam 0.1 does not (threshold between 0.03 and 0.1: then the result is a threshold, report it with the caveat of one seed) or err(0.03) < 0.2653.
+# Decision rule written now: if exactly one of the two lam values collapses, run seeds 1 and 2 of the BOUNDARY value too (TENT's collapse start varies by +/- 1455 steps between seeds, so a one-seed
+#   collapse / no-collapse near the threshold is not evidence of a threshold); report as 'threshold between a and b, 1 seed' until then.
+# Cost: 2 runs x ~22 min = ~45 min.  Run:  python scripts/run_stream.py --config configs/stream_lambda_threshold.yaml
+#   then: python scripts/aggregate_runs.py --exp-dir results/stream_tent ; python scripts/degradation_metrics.py --exp-dir results/stream_tent
+experiment:
+  name: stream_tent
+  seeds: [0]
+  skip_existing: true
+
+data:
+  root: data_cache/CIFAR-10-C
+
+model:
+  source: checkpoint
+  checkpoint: checkpoints/resnet18_cifar10_seed0.pt
+  name: null
+  models_dir: models
+
+stream:
+  batch_size: 200
+  num_corruptions: 15
+  severity: 5
+  num_cycles: 10
+  shuffle: true
+  max_steps: null
+
+methods: [tent_im_lam0p01, tent_im_lam0p03]
+tta:
+  tent_im_lam0p01: {kind: tent, optimizer: adam, lr: 1.0e-3, betas: [0.9, 0.999], weight_decay: 0.0, steps: 1, lam: 0.01}
+  tent_im_lam0p03: {kind: tent, optimizer: adam, lr: 1.0e-3, betas: [0.9, 0.999], weight_decay: 0.0, steps: 1, lam: 0.03}

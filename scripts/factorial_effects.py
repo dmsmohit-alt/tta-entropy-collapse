@@ -3,6 +3,7 @@
 effect(T) = err(lam=0, T) - err(lam=1, T) per seed (same batches), then mean over seeds; interaction = effect(1000) - effect(250).
 Uses summary.json of results/stream_tent (overall_err). Prints per-seed values; no p-value (n = 3).
 Usage: python scripts/factorial_effects.py --exp-dir results/stream_tent
+Extra cells (effect only): --extra 150:rdumb_T150:tent_im_lam1_T150 550:rdumb_T550:tent_im_lam1_T550   (T:method_lam0:method_lam1)
 """
 from __future__ import annotations
 
@@ -28,10 +29,15 @@ def overall(exp: Path, method: str) -> dict[int, float]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--exp-dir", default="results/stream_tent")
+    ap.add_argument("--extra", nargs="*", default=[], help="T:method_lam0:method_lam1 (effect only, no interaction)")
     a = ap.parse_args()
     exp = Path(a.exp_dir)
     eff: dict[int, dict[int, float]] = {}
-    for T, (m0, m1) in CELLS.items():
+    cells = dict(CELLS)
+    for e in a.extra:
+        t_, m0_, m1_ = e.split(":")
+        cells[int(t_)] = (m0_, m1_)
+    for T, (m0, m1) in sorted(cells.items()):
         e0, e1 = overall(exp, m0), overall(exp, m1)
         seeds = sorted(set(e0) & set(e1))
         eff[T] = {s: e0[s] - e1[s] for s in seeds}
@@ -40,6 +46,8 @@ def main() -> None:
             print(f"  seed {s}: lam0={e0[s]:.4f} lam1={e1[s]:.4f} effect={eff[T][s]:+.4f}")
         v = np.array(list(eff[T].values()))
         print(f"  mean effect {v.mean():+.4f}  std(ddof=1) {v.std(ddof=1) if len(v) > 1 else float('nan'):.4f}  n={len(v)}")
+    if 1000 not in eff or 250 not in eff:
+        return
     seeds = sorted(set(eff[1000]) & set(eff[250]))
     d = np.array([eff[1000][s] - eff[250][s] for s in seeds])
     print("\ninteraction = effect(1000) - effect(250), per seed: " + ", ".join(f"{s}:{x:+.4f}" for s, x in zip(seeds, d)))
