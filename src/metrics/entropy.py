@@ -1,4 +1,5 @@
-"""Entropy quantities used throughout the project (PyTorch).
+"""
+Entropy quantities used throughout the project (PyTorch).
 
 Notation (matches the problem statement):
     p_theta(y|x) = softmax(logits)          per-sample prediction

@@ -1,0 +1,22 @@
+2026-12-09 14:16:58,027 | INFO | stable_tta seed=0 | 7500 steps (750 per cycle) | trainable params 9600 | device cuda
+2026-12-09 14:16:58,709 | INFO | step 0/7500 cycle 0 gaussian_noise     err=0.305 H_bar_ema=2.298 top_frac=0.13
+2026-12-09 14:18:11,846 | INFO | step 375/7500 cycle 0 snow               err=0.145 H_bar_ema=2.301 top_frac=0.12
+2026-12-09 14:19:24,830 | INFO | step 750/7500 cycle 1 gaussian_noise     err=0.325 H_bar_ema=2.302 top_frac=0.14
+2026-12-09 14:20:37,804 | INFO | step 1125/7500 cycle 1 snow               err=0.165 H_bar_ema=2.301 top_frac=0.14
+2026-12-09 14:21:50,706 | INFO | step 1500/7500 cycle 2 gaussian_noise     err=0.345 H_bar_ema=2.301 top_frac=0.12
+2026-12-09 14:23:03,685 | INFO | step 1875/7500 cycle 2 snow               err=0.145 H_bar_ema=2.301 top_frac=0.15
+2026-12-09 14:24:16,642 | INFO | step 2250/7500 cycle 3 gaussian_noise     err=0.330 H_bar_ema=2.301 top_frac=0.14
+2026-12-09 14:25:29,657 | INFO | step 2625/7500 cycle 3 snow               err=0.155 H_bar_ema=2.301 top_frac=0.13
+2026-12-09 14:26:42,661 | INFO | step 3000/7500 cycle 4 gaussian_noise     err=0.310 H_bar_ema=2.300 top_frac=0.14
+2026-12-09 14:27:55,695 | INFO | step 3375/7500 cycle 4 snow               err=0.175 H_bar_ema=2.302 top_frac=0.14
+2026-12-09 14:29:08,769 | INFO | step 3750/7500 cycle 5 gaussian_noise     err=0.330 H_bar_ema=2.301 top_frac=0.15
+2026-12-09 14:30:21,697 | INFO | step 4125/7500 cycle 5 snow               err=0.200 H_bar_ema=2.302 top_frac=0.14
+2026-12-09 14:31:34,611 | INFO | step 4500/7500 cycle 6 gaussian_noise     err=0.315 H_bar_ema=2.301 top_frac=0.13
+2026-12-09 14:32:47,537 | INFO | step 4875/7500 cycle 6 snow               err=0.250 H_bar_ema=2.301 top_frac=0.12
+2026-12-09 14:34:00,456 | INFO | step 5250/7500 cycle 7 gaussian_noise     err=0.380 H_bar_ema=2.301 top_frac=0.12
+2026-12-09 14:35:13,362 | INFO | step 5625/7500 cycle 7 snow               err=0.190 H_bar_ema=2.302 top_frac=0.12
+2026-12-09 14:36:26,302 | INFO | step 6000/7500 cycle 8 gaussian_noise     err=0.330 H_bar_ema=2.301 top_frac=0.13
+2026-12-09 14:37:39,222 | INFO | step 6375/7500 cycle 8 snow               err=0.170 H_bar_ema=2.301 top_frac=0.15
+2026-12-09 14:38:54,929 | INFO | step 6750/7500 cycle 9 gaussian_noise     err=0.335 H_bar_ema=2.301 top_frac=0.14
+2026-12-09 14:40:07,983 | INFO | step 7125/7500 cycle 9 snow               err=0.170 H_bar_ema=2.300 top_frac=0.14
+2026-12-09 14:41:20,618 | INFO | done: overall_err=0.1833 last_cycle_err=0.18387333333333333 collapsed=False start=None

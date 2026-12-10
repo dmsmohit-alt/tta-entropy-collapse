@@ -1,0 +1,35 @@
+# Problem 11 baseline comparison on ImageNet-C with pretrained torchvision ResNet-50.
+# Point data.root at your unpacked ImageNet-C directory (<root>/<corruption>/<severity>/<synset>/*.JPEG).
+# Note: on a 4 GB GPU (RTX 2050), batch_size=64 fits cleanly for 224x224 ResNet-50.
+experiment:
+  name: baselines_imagenetc
+  seeds: [0]
+  skip_existing: true
+
+data:
+  dataset: imagenetc
+  root: data_cache/ImageNet-C
+  image_size: 224
+
+model:
+  source: torchvision
+  name: resnet50
+  pretrained: true
+
+stream:
+  batch_size: 64
+  num_corruptions: 15
+  severity: 5
+  num_cycles: 3
+  shuffle: true
+  max_steps: null
+
+methods: [source, bn_adapt, tent, tent_im_lam1, rdumb_T1000, eata, sar, cotta, rotta]
+tta:
+  tent: {kind: tent, optimizer: sgd, lr: 2.5e-4, momentum: 0.9, lam: 0.0}
+  tent_im_lam1: {kind: tent, optimizer: sgd, lr: 2.5e-4, momentum: 0.9, lam: 1.0}
+  rdumb_T1000: {kind: tent, optimizer: sgd, lr: 2.5e-4, momentum: 0.9, lam: 0.0, reset_every: 1000}
+  eata: {kind: eata, optimizer: sgd, lr: 2.5e-4, momentum: 0.9, d_margin: 0.05}
+  sar: {kind: sar, optimizer: sgd, lr: 2.5e-4, momentum: 0.9, rho: 0.05, reset_constant_ema: 0.2}
+  cotta: {kind: cotta, optimizer: sgd, lr: 2.5e-4, momentum: 0.9, mt_alpha: 0.999, rst_prob: 0.01, n_aug: 4, adapt_all: false}
+  rotta: {kind: rotta, optimizer: adam, lr: 1.0e-3, nu: 0.05, alpha: 0.999, capacity: 64}

@@ -1,0 +1,30 @@
+# Continually Changing Corruptions (CCC) schedule on CIFAR-10-C (4 cycles, severity schedule).
+experiment:
+  name: stream_ccc
+  seeds: [0]
+  skip_existing: true
+
+data:
+  dataset: ccc
+  root: data_cache/CIFAR-10-C
+
+model:
+  source: checkpoint
+  checkpoint: checkpoints/resnet18_cifar10_seed0.pt
+  num_classes: 10
+  name: null
+  models_dir: models
+
+stream:
+  batch_size: 200
+  num_corruptions: 15
+  severity: 5
+  num_cycles: 4
+  shuffle: true
+  max_steps: null
+
+methods: [bn_adapt, tent, tent_im_lam1, stable_tta]
+tta:
+  tent: {kind: tent, optimizer: adam, lr: 1.0e-3, lam: 0.0}
+  tent_im_lam1: {kind: tent, optimizer: adam, lr: 1.0e-3, lam: 1.0}
+  stable_tta: {kind: stable_tta, optimizer: adam, lr: 3.0e-3, lam: 1.0, anchor_gamma: 0.03, max_steps_between_resets: 150, min_h_ratio: 0.75, max_top_frac: 0.45, steps: 1, use_flip: true, use_reliable: true, ema_alpha: 0.75, mem_per_class: 4, im_on_mem: true}

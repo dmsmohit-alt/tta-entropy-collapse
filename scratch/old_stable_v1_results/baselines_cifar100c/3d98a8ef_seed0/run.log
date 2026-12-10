@@ -1,0 +1,22 @@
+2026-12-09 15:51:45,853 | INFO | stable_tta seed=0 | 1500 steps (750 per cycle) | trainable params 9600 | device cuda
+2026-12-09 15:51:46,074 | INFO | step 0/1500 cycle 0 gaussian_noise     err=0.560 H_bar_ema=4.498 top_frac=0.03
+2026-12-09 15:52:00,763 | INFO | step 75/1500 cycle 0 shot_noise         err=0.460 H_bar_ema=4.584 top_frac=0.04
+2026-12-09 15:52:15,420 | INFO | step 150/1500 cycle 0 defocus_blur       err=0.380 H_bar_ema=4.582 top_frac=0.04
+2026-12-09 15:52:30,068 | INFO | step 225/1500 cycle 0 glass_blur         err=0.485 H_bar_ema=4.581 top_frac=0.04
+2026-12-09 15:52:44,735 | INFO | step 300/1500 cycle 0 zoom_blur          err=0.325 H_bar_ema=4.596 top_frac=0.03
+2026-12-09 15:52:59,337 | INFO | step 375/1500 cycle 0 snow               err=0.455 H_bar_ema=4.592 top_frac=0.03
+2026-12-09 15:53:13,980 | INFO | step 450/1500 cycle 0 fog                err=0.525 H_bar_ema=4.592 top_frac=0.03
+2026-12-09 15:53:28,622 | INFO | step 525/1500 cycle 0 brightness         err=0.310 H_bar_ema=4.597 top_frac=0.03
+2026-12-09 15:53:43,282 | INFO | step 600/1500 cycle 0 elastic_transform  err=0.470 H_bar_ema=4.583 top_frac=0.04
+2026-12-09 15:53:57,937 | INFO | step 675/1500 cycle 0 pixelate           err=0.410 H_bar_ema=4.592 top_frac=0.03
+2026-12-09 15:54:12,608 | INFO | step 750/1500 cycle 1 gaussian_noise     err=0.610 H_bar_ema=4.589 top_frac=0.04
+2026-12-09 15:54:27,279 | INFO | step 825/1500 cycle 1 shot_noise         err=0.515 H_bar_ema=4.585 top_frac=0.03
+2026-12-09 15:54:41,967 | INFO | step 900/1500 cycle 1 defocus_blur       err=0.360 H_bar_ema=4.586 top_frac=0.03
+2026-12-09 15:54:56,580 | INFO | step 975/1500 cycle 1 glass_blur         err=0.555 H_bar_ema=4.579 top_frac=0.03
+2026-12-09 15:55:11,239 | INFO | step 1050/1500 cycle 1 zoom_blur          err=0.390 H_bar_ema=4.593 top_frac=0.03
+2026-12-09 15:55:25,892 | INFO | step 1125/1500 cycle 1 snow               err=0.465 H_bar_ema=4.589 top_frac=0.03
+2026-12-09 15:55:40,547 | INFO | step 1200/1500 cycle 1 fog                err=0.445 H_bar_ema=4.590 top_frac=0.04
+2026-12-09 15:55:55,203 | INFO | step 1275/1500 cycle 1 brightness         err=0.375 H_bar_ema=4.597 top_frac=0.04
+2026-12-09 15:56:09,862 | INFO | step 1350/1500 cycle 1 elastic_transform  err=0.490 H_bar_ema=4.585 top_frac=0.03
+2026-12-09 15:56:24,510 | INFO | step 1425/1500 cycle 1 pixelate           err=0.395 H_bar_ema=4.590 top_frac=0.03
+2026-12-09 15:56:39,017 | INFO | done: overall_err=0.4301 last_cycle_err=0.4299866666666667 collapsed=False start=None

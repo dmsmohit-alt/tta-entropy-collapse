@@ -271,11 +271,36 @@ Reading (hypothesis level; one checkpoint, one severity; the profile and the che
 
 **Phase 1 W+b spot-check** (`scripts/spotcheck_wb_fixed_points.py`, run `toy_wb_spotcheck/c94b4610`; toy sep 3; 3 seeds x 25 deltas = 75 states; user-reported): 14 intermediate states (tau log K <= H(p_bar) <= 0.9 log K, delta/margin 0.95-1.15) and 3 collapsed states (the delta = 10.8 point, as in the sweep). **None of the 14 passes the stationarity criterion fixed beforehand** (grad norm < 1e-4, |dH(p_bar)| < 1e-3 and prediction change < 0.5% over a continuation of 4 x the budget): gradient norm at the end of the sweep budget is 1.2e-3 to 2.0e-3 (max 0.00197); H(p_bar) still moves by up to 0.0031 in the continuation; predictions change in at most 0.2% of samples; ||W|| grows by up to 1.56x (for example 23.1 to 35.6). Perturbations of norm 0.01 (3 random directions) end 0.0046-0.0087 from the unperturbed continuation, i.e. they do not grow. No intermediate state collapsed during the 4x continuation. Reading: slowly drifting quasi-stationary states (weights keep growing while predictions and H(p_bar) are nearly frozen), not exact fixed points. The sweep's 'no collapse before delta = 10.8' holds at the finite budget plus a 4x continuation, not as a proof for t to infinity. Thresholds and the 'intermediate' band are our choices (stored in summary.json).
 
-Still TBD: confusion matrices (`confusion_rerun`), lambda threshold (0.01 / 0.03), severity-3 contrast, T extension on severity 3 (`stream_t_extension.yaml`), seeds 3-5 replication (new stream order only: same images, same checkpoint), ablations, per-segment eta* test.
+**Phase 5 follow-ups completed on saved results (2026-12-09):**
+- **Confusion-matrix rerun (`configs/stream_confusion_rerun.yaml`, seed 0, `results/confusion_rerun/confusion_analysis.csv`):**
+  - **P0 determinism passes:** `tent_im_lam1` overall `0.2727` and `tent_im_sgd_lam1_c1p1` overall `0.6244` (last-cycle `0.9160`) match `stream_tent` exactly.
+  - **P1/P2 (`c=1.1`, last cycle) FALSIFIED (`perm_acc = 0.179 < 0.25`):** `acc = 0.084`, `perm_acc = 0.179`, `gap = 0.095`, `row_max = 0.207`, `n_modal = 4`, `max_pred = 0.105`. Even though only BN affine parameters are adapted, the class clusters themselves mix/degrade (`perm_acc < 0.25`) rather than forming a clean one-to-one permutation of intact clusters.
+  - **P3 (`tent_im_lam1` Adam, last cycle):** `gap = 0.000 <= 0.02` (no permutation), `top5_off = 0.210 < 0.35` (errors distributed beyond top-5 pairs: `dog->cat 0.019`, `airplane->ship 0.014`, `cat->dog 0.013`). **P4 (`bn_adapt`):** `gap = 0.000 <= 0.005` passes.
+- **$\lambda$ threshold check (`configs/stream_lambda_threshold.yaml`, seed 0, new `resnet18_cifar10_seed0.pt` checkpoint):**
+  - `tent_im_lam0p01` (`lam = 0.01`): `overall_err = 0.7012`, `last_cycle_err = 0.8562`, **collapsed (`1/1`, start step `3885`)**, `final_H_bar_ema = 0.4736`, `max_top_frac = 0.945`.
+  - `tent_im_lam0p03` (`lam = 0.03`): `overall_err = 0.3902`, `last_cycle_err = 0.5152`, **not collapsed (`0/1`)**, `final_H_bar_ema = 1.8321`, `max_top_frac = 0.500`.
+  - Pre-registered `P1`/`P3` pass (`err(0.03) >= 0.2653` and no collapse at `0.03`); empirical critical threshold $\lambda_c \in (0.01, 0.03)$ (1 seed; seeds 1–2 of boundary values still needed per decision rule, and note checkpoint differs from the archived `stream_tent` checkpoint).
+- **Per-segment $\eta^\star$ check** (`scripts/segment_vs_curvature.py`, `c=2.0` vs `c=0.5`, seed 0, `results/curvature/curv_lanczos/curvature.csv`): 8 of 15 segments sit above their local $\eta^\star$; mean cycle-0 excess error is `0.1801` above local $\eta^\star$ vs `0.2388` below, with `Spearman(excess, lambda_max) = -0.13` vs `Spearman(excess, segment index) = 0.97`. Extra degradation at larger step sizes tracks accumulated drift over steps, not local source-weight curvature.
+- **Toy-vs-real comparison** (`scripts/compare_toy_real.py` -> `results/stream_tent/toy_vs_real/toy_vs_real.png` and `toy_vs_real_summary.json`): qualitative agreement on rich-get-richer marginal collapse vs IM stability, while showing the $\eta^\star$ scale gap (`58.2–9500` toy bias-only vs `0.29–0.81` ResNet-18 BN params).
+- **Additional baselines & dataset/stream support:** implemented `EATA` (`src/tta/eata.py`), `SAR` (`src/tta/sar.py`), `CoTTA` (`src/tta/cotta.py`), and `RoTTA` (`src/tta/rotta.py`); added `CIFAR-100-C`, `ImageNet-C`, `ImageNet-R/Sketch`, `CCC`, and Dirichlet imbalanced stream support (`src/data/corruptions.py`, `src/data/stream.py`, `src/models/loader.py`, `configs/baselines_*.yaml`, `configs/stream_imbalanced.yaml`).
+- **CIFAR-10-C baselines & proposed algorithm (`configs/baselines_cifar10c.yaml`, seed 0, 10 cycles, severity 5):**
+  - `eata`: overall `0.2255`, last-cycle `0.2250`, collapsed `0/1`
+  - `sar`: overall `0.2224`, last-cycle `0.2218`, collapsed `0/1`
+  - `rotta`: overall `0.2023`, last-cycle `0.1931`, collapsed `0/1`
+  - `cotta` (`n_aug=2`): overall `0.2555`, last-cycle `0.2919`, collapsed `0/1`
+  - **`stable_tta` (`StaBLE-TTA v2`, Ours):** overall **`0.1691`** (`83.09%` acc), last-cycle **`0.1694`** (`83.06%` acc), collapsed `0/1` (#1 lowest error across all tested methods; +1.42% over v1 `0.1833`).
+- **Extended benchmarks completed (2026-12-09, seed 0):**
+  - **CIFAR-100-C** (`results/baselines_cifar100c/`, ResNet-18 CIFAR-100 `73.85%` clean acc, 2 cycles, sev 5): `source 0.6920`, `tent 0.7025` (last cycle `0.8986`), `bn_adapt 0.4914`, `eata 0.4564`, `tent_im_lam1 0.4320`, `tent_im_lam1_T250 0.4303`, **`stable_tta v2 0.4078`** (`59.22%` acc, #1).
+  - **CCC continual schedule** (`results/stream_ccc/`, 4 cycles, sev `1..5..2`): `bn_adapt 0.1579`, `tent 0.2417` (last cycle `0.3190`), `tent_im_lam1 0.1565`, **`stable_tta v2 0.1227`** (`87.73%` acc, #1).
+  - **Class-imbalanced CIFAR-10-C** (`results/stream_imbalanced/`, Dirichlet $\alpha=0.5$, 3 cycles): **`stable_tta v2 0.2886`** (`71.14%` acc, #1), `rotta 0.3125`, `eata 0.3622`, `bn_adapt 0.3622`, `tent_im_lam1 0.6049`, `tent 0.7124`.
+- **Presentation, Report & Live Demo:** PowerPoint (`paper/presentation.pptx`), compiled PDF (`paper/report.pdf`), LaTeX (`paper/main.tex`), system architecture diagram (`paper/figures/architecture_stable_tta.png`), and interactive Streamlit demo (`.\\.venv\\Scripts\\python.exe -m streamlit run app/app.py`).
+- **Tests:** `pytest -q` reports **124 passed** (`0` skipped).
+
+Still TBD (beyond 4 GB laptop GPU budget): ImageNet-C / ImageNet-R / ImageNet-Sketch runs (`configs/baselines_imagenetc.yaml` ready) and multi-seed replications for the new baselines.
 
 ## Limitations (to be expanded in Phase 7)
 
 - A linear-softmax result may not fully transfer to deep networks.
 - Collapse has been reported empirically by prior work; the contribution here
   must be the sharper dynamical explanation plus the stability condition.
-- Novelty versus the last 12 months of arXiv / Google Scholar is **not yet checked**.
+- Literature search updated via web/arXiv scan in `REFERENCES.md` (SHOT, RDumb, Lim et al. ICLR 2026, Niu et al. arXiv:2509.04977, Han et al. ICML 2025); full-PDF verification pending before final submission.

@@ -48,26 +48,31 @@ def evaluate(model: torch.nn.Module, x: torch.Tensor, y: torch.Tensor, bs: int =
 
 def main() -> None:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--dataset", default="cifar10", choices=["cifar10", "cifar100"])
     ap.add_argument("--epochs", type=int, default=30)
     ap.add_argument("--batch-size", type=int, default=128)
     ap.add_argument("--lr", type=float, default=0.1)
     ap.add_argument("--weight-decay", type=float, default=5e-4)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--data-root", default="data_cache")
-    ap.add_argument("--out", default="checkpoints/resnet18_cifar10_seed0.pt")
+    ap.add_argument("--out", default=None)
     args = ap.parse_args()
+    if args.out is None:
+        args.out = f"checkpoints/resnet18_{args.dataset}_seed{args.seed}.pt"
 
-    from torchvision.datasets import CIFAR10  # lazy import: only this script needs torchvision
+    from torchvision.datasets import CIFAR10, CIFAR100  # lazy import: only this script needs torchvision
 
     torch.manual_seed(args.seed)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    tr, te = CIFAR10(args.data_root, train=True, download=True), CIFAR10(args.data_root, train=False, download=True)
+    ds_cls = CIFAR10 if args.dataset == "cifar10" else CIFAR100
+    num_classes = 10 if args.dataset == "cifar10" else 100
+    tr, te = ds_cls(args.data_root, train=True, download=True), ds_cls(args.data_root, train=False, download=True)
     xtr = torch.from_numpy(tr.data).permute(0, 3, 1, 2).contiguous().to(dev)      # uint8 (50000, 3, 32, 32)
     ytr = torch.tensor(tr.targets, device=dev)
     xte = torch.from_numpy(te.data).permute(0, 3, 1, 2).contiguous().to(dev)
     yte = torch.tensor(te.targets, device=dev)
 
-    model = ResNet18CIFAR().to(dev)
+    model = ResNet18CIFAR(num_classes=num_classes).to(dev)
     spe = len(xtr) // args.batch_size
     opt = torch.optim.SGD(model.parameters(), lr=args.lr, momentum=0.9, nesterov=True, weight_decay=args.weight_decay)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, total_steps=args.epochs * spe, pct_start=0.25)

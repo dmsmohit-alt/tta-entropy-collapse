@@ -49,6 +49,7 @@ def main() -> None:
     ap.add_argument("--curvature", required=True)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--lam", type=float, default=1.0)
+    ap.add_argument("--eta-hi", type=float, default=None, help="Override/fallback if config.yaml is absent")
     a = ap.parse_args()
     exp = Path(a.exp_dir)
 
@@ -58,9 +59,24 @@ def main() -> None:
             raise SystemExit(f"{m}: expected one run for seed {a.seed}, found {[d.name for d in ds]}")
         return ds[0]
 
+    import re
     import yaml
     d_hi = run_dir(a.hi)
-    eta_hi = float(yaml.safe_load((d_hi / "config.yaml").read_text())["tta"]["lr"])
+    cfg_path = d_hi / "config.yaml"
+    if a.eta_hi is not None:
+        eta_hi = float(a.eta_hi)
+    elif cfg_path.exists():
+        eta_hi = float(yaml.safe_load(cfg_path.read_text())["tta"]["lr"])
+    else:
+        agg_csv = exp / "aggregate.csv"
+        if not agg_csv.exists():
+            raise SystemExit(f"No config.yaml in {d_hi} and no {agg_csv}; pass --eta-hi")
+        adf = pd.read_csv(agg_csv)
+        row = adf[adf["method"] == a.hi]
+        m = re.search(r"lr=([0-9.eE+-]+)", str(row.iloc[0]["tta"])) if len(row) == 1 else None
+        if not m:
+            raise SystemExit(f"Could not parse lr for {a.hi} from {agg_csv}; pass --eta-hi")
+        eta_hi = float(m.group(1))
     curv = pd.read_csv(a.curvature)
     curv = curv[np.isclose(curv["lam"], a.lam)]
     r = analyse(cycle0_error(run_dir(a.lo) / "metrics.csv"), cycle0_error(d_hi / "metrics.csv"), curv, eta_hi)

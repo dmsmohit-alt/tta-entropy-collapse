@@ -1,0 +1,39 @@
+compute:
+  deterministic: true
+  device: auto
+  input_layout: nchw
+data:
+  dataset: ccc
+  root: data_cache/CIFAR-10-C
+experiment:
+  name: stream_ccc/stable_tta
+  results_dir: results
+method: stable_tta
+metrics:
+  collapse_patience: 5
+  collapse_top_frac: 0.9
+  ema_decay: 0.9
+model:
+  checkpoint: checkpoints/resnet18_cifar10_seed0.pt
+  models_dir: models
+  name: null
+  num_classes: 10
+  source: checkpoint
+seed: 0
+stream:
+  batch_size: 200
+  max_steps: null
+  num_corruptions: 15
+  num_cycles: 4
+  severity: 5
+  shuffle: true
+tta:
+  anchor_gamma: 0.05
+  kind: stable_tta
+  lam: 1.0
+  lr: 0.001
+  max_steps_between_resets: 250
+  max_top_frac: 0.45
+  min_h_ratio: 0.75
+  optimizer: adam
+  steps: 1

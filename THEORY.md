@@ -202,8 +202,10 @@ Population root `g_c` of the reduced flow (3), `lam = 0`, versus the Phase 1 sim
 
 ## 9. Limitations and things to verify before claiming anything
 
-- Everything above is for a bias-only linear-softmax model with symmetric, well-separated Gaussian classes. Transfer to deep networks is a hypothesis to be tested in Phases 3-5, not a result.
+- Everything above is primarily for $K=5$ (sections 5-7), extended to $K=10$ in `results/toy_stability_k10/8ad62816` (`d=15`, `sep` in `1..4`, 3 seeds):
+  - Analytic Hessian vs PyTorch autograd: max error `8.47e-16` (also resolving the earlier `[TBD]` in section 6); vs finite differences: `2.00e-11`.
+  - Nonlinear GD `eta*` max relative error: `0.0098%` over `38` near-balanced stable rows; `54/54` stability predictions agree with GD from `b=0`.
+  - At $K=10$, $\alpha_L < 0$ persists up to `sep = 2.0` (`lam_c ~ 0.24` at `sep = 2.0`, `0.84` at `sep = 1.0`), and `g_c` at `sep = 2.5, 3, 4` is `2.91, 6.98, 15.69` (`no_root` for `lam >= 0.5`).
+- Bias-only linear-softmax with symmetric Gaussian classes: transfer to deep networks is tested empirically in Phases 3-5, not assumed.
 - `eta*` values here (10 to 10^4) are properties of this toy objective. No claim is made about the learning rate for BatchNorm parameters in a real network.
-- Only K=5 and 3 data seeds. The sign-change margin (about 4.2) is for K=5 only.
-- Related work (TENT, SHOT's information-maximisation loss, RDumb, and papers reporting TTA collapse) is **not** cited here:
-  author names, venues and years must be verified before any citation, and a novelty check against the last 12 months of arXiv/Scholar is still pending.
+- Related work (TENT, SHOT, RDumb, and 2025-2026 collapse papers) is tracked in `REFERENCES.md`; full-PDF verification is still pending before submission.

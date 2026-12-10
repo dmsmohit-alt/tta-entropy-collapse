@@ -27,7 +27,8 @@ from src.data.tensors import to_tensor
 from src.data.stream import iter_stream, spec_from_cfg, steps_per_cycle, total_steps
 from src.metrics.collapse import CollapseDetector, EmaMarginal, batch_metrics
 from src.models.loader import load_source_model
-from src.tta import build_method
+from src.tta import EATA, PeriodicReset, build_method
+from src.tta.eata import compute_bn_fisher
 from src.utils.config import load_config, make_run_dir, save_config
 from src.utils.run_logger import RunLogger, get_text_logger
 from src.utils.seeding import seed_everything
@@ -46,6 +47,39 @@ def git_commit() -> str | None:
         return None
 
 
+def _maybe_init_eata_fishers(
+    tta: object,
+    cfg: dict,
+    base_model: torch.nn.Module,
+    device: torch.device,
+    log,
+) -> None:
+    """Populate diagonal BN Fisher weights for EATA from clean CIFAR-10/100 test batches if cached."""
+    inner = tta.inner if isinstance(tta, PeriodicReset) else tta
+    if not isinstance(inner, EATA) or inner.fisher_alpha <= 0.0 or inner.fishers:
+        return
+    dataset = str(cfg.get("data", {}).get("dataset", "cifar10c")).lower().replace("-", "").replace("_", "")
+    if dataset not in ("cifar10c", "cifar100c"):
+        return
+    try:
+        from torchvision.datasets import CIFAR10, CIFAR100
+        root = Path(cfg["data"]["root"]).parent
+        ds_cls = CIFAR10 if dataset == "cifar10c" else CIFAR100
+        ds = ds_cls(str(root), train=False, download=False)
+        n_imgs = min(len(ds.data), int(cfg.get("tta", {}).get(inner.name, {}).get("fisher_samples", 2000)))
+        bs = int(cfg["stream"]["batch_size"])
+        batches = []
+        for i in range(0, n_imgs, bs):
+            xb = torch.from_numpy(ds.data[i:i + bs]).permute(0, 3, 1, 2).contiguous().to(device).float().div_(255.0)
+            batches.append(xb)
+        if batches:
+            fishers = compute_bn_fisher(copy.deepcopy(base_model), batches)
+            inner.fishers = {k: v.to(device) for k, v in fishers.items()}
+            log.info("EATA: computed BN Fisher on %d clean %s test samples (%d batches)", n_imgs, dataset, len(batches))
+    except Exception as exc:
+        log.info("EATA: skipping clean Fisher warmup (%s); running without Fisher anchor", exc)
+
+
 def run_one(cfg: dict, method: str, seed: int, base_model: torch.nn.Module, model_info: dict,
             device: torch.device) -> dict:
     run_cfg = {k: cfg[k] for k in ("data", "stream", "model", "metrics", "compute") if k in cfg}
@@ -62,6 +96,7 @@ def run_one(cfg: dict, method: str, seed: int, base_model: torch.nn.Module, mode
     log = get_text_logger(f"run.{method}.{seed}", run_dir / "run.log")
     seed_everything(seed, deterministic=bool(cfg["compute"]["deterministic"]))
     tta = build_method(method, copy.deepcopy(base_model), run_cfg["tta"])
+    _maybe_init_eata_fishers(tta, cfg, base_model, device, log)
     spec = spec_from_cfg(cfg, seed)
     n_steps = total_steps(spec)
     mcfg = cfg["metrics"]

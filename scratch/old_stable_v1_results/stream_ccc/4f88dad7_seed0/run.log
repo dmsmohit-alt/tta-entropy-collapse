@@ -1,0 +1,22 @@
+2026-12-09 16:24:22,794 | INFO | stable_tta seed=0 | 3000 steps (750 per cycle) | trainable params 9600 | device cuda
+2026-12-09 16:24:23,015 | INFO | step 0/3000 cycle 0 gaussian_noise     err=0.110 H_bar_ema=2.297 top_frac=0.12
+2026-12-09 16:24:52,265 | INFO | step 150/3000 cycle 0 defocus_blur       err=0.130 H_bar_ema=2.301 top_frac=0.12
+2026-12-09 16:25:21,527 | INFO | step 300/3000 cycle 0 zoom_blur          err=0.090 H_bar_ema=2.302 top_frac=0.14
+2026-12-09 16:25:50,800 | INFO | step 450/3000 cycle 0 fog                err=0.085 H_bar_ema=2.302 top_frac=0.13
+2026-12-09 16:26:20,028 | INFO | step 600/3000 cycle 0 elastic_transform  err=0.240 H_bar_ema=2.300 top_frac=0.13
+2026-12-09 16:26:49,201 | INFO | step 750/3000 cycle 1 gaussian_noise     err=0.190 H_bar_ema=2.302 top_frac=0.14
+2026-12-09 16:27:18,404 | INFO | step 900/3000 cycle 1 defocus_blur       err=0.070 H_bar_ema=2.302 top_frac=0.12
+2026-12-09 16:27:47,619 | INFO | step 1050/3000 cycle 1 zoom_blur          err=0.125 H_bar_ema=2.302 top_frac=0.12
+2026-12-09 16:28:16,858 | INFO | step 1200/3000 cycle 1 fog                err=0.095 H_bar_ema=2.302 top_frac=0.11
+2026-12-09 16:28:46,045 | INFO | step 1350/3000 cycle 1 elastic_transform  err=0.125 H_bar_ema=2.302 top_frac=0.13
+2026-12-09 16:29:15,255 | INFO | step 1500/3000 cycle 2 gaussian_noise     err=0.245 H_bar_ema=2.302 top_frac=0.12
+2026-12-09 16:29:44,495 | INFO | step 1650/3000 cycle 2 defocus_blur       err=0.085 H_bar_ema=2.302 top_frac=0.12
+2026-12-09 16:30:13,758 | INFO | step 1800/3000 cycle 2 zoom_blur          err=0.110 H_bar_ema=2.302 top_frac=0.12
+2026-12-09 16:30:42,977 | INFO | step 1950/3000 cycle 2 fog                err=0.060 H_bar_ema=2.302 top_frac=0.14
+2026-12-09 16:31:12,210 | INFO | step 2100/3000 cycle 2 elastic_transform  err=0.105 H_bar_ema=2.301 top_frac=0.14
+2026-12-09 16:31:41,444 | INFO | step 2250/3000 cycle 3 gaussian_noise     err=0.305 H_bar_ema=2.301 top_frac=0.12
+2026-12-09 16:32:10,722 | INFO | step 2400/3000 cycle 3 defocus_blur       err=0.055 H_bar_ema=2.301 top_frac=0.12
+2026-12-09 16:32:39,944 | INFO | step 2550/3000 cycle 3 zoom_blur          err=0.095 H_bar_ema=2.301 top_frac=0.13
+2026-12-09 16:33:09,196 | INFO | step 2700/3000 cycle 3 fog                err=0.080 H_bar_ema=2.301 top_frac=0.14
+2026-12-09 16:33:38,425 | INFO | step 2850/3000 cycle 3 elastic_transform  err=0.105 H_bar_ema=2.302 top_frac=0.15
+2026-12-09 16:34:07,536 | INFO | done: overall_err=0.1323 last_cycle_err=0.13245333333333334 collapsed=False start=None

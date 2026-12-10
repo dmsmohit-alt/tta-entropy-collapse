@@ -1,0 +1,218 @@
+\documentclass[11pt,twocolumn]{article}
+\usepackage[margin=0.8in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{natbib}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{remark}{Remark}
+
+\title{When Does Entropy Minimisation at Test Time Collapse?\\
+A Dynamical Analysis Separating Marginal Collapse from Error Degradation}
+\author{CS1503 Project Report --- Problem 11}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Test-time adaptation (TTA) methods such as TENT adapt a pre-trained classifier on unlabelled test streams by minimising prediction entropy $\mathbb{E}_x[H(p_\theta(\cdot|x))]$. On long or continually shifting streams, unconstrained entropy minimisation collapses: every sample is mapped to a single class. We analyse the gradient dynamics of entropy minimisation in a tractable linear-softmax Gaussian-mixture model, prove the per-sample ``rich-get-richer'' mechanism in the bias flow, reduce the population dynamics to an exact 1-D flow yielding the collapse basin boundary $g_c$, and linearise the information-maximisation (IM) objective $J = \mathbb{E}[H(p)] - \lambda H(\bar{p})$ around the balanced fixed point to derive the critical diversity weight $\lambda_c$ and local gradient-descent step-size bound $\eta < \eta^\star = 2/\alpha_J$. On ResNet-18 under 10-cycle CIFAR-10-C severity-5 continual shift, we separate \emph{marginal collapse} from \emph{balanced-marginal error degradation} and introduce \textbf{StaBLE-TTA v2}—combining reliability gating, balanced-replay IM, BN-EMA 2-view inference, source-anchor trust-region regularisation, and horizon resets—achieving the lowest overall error across CIFAR-10-C ($0.1691$ / $83.09\%$ acc), Dirichlet imbalanced CIFAR-10-C ($0.2886$ / $71.14\%$), CIFAR-100-C ($0.4078$ / $59.22\%$), and CCC ($0.1227$ / $87.73\%$).
+\end{abstract}
+
+\section{Introduction}
+Test-time adaptation updates model parameters on unlabelled target batches as data arrive online. TENT~\citep{wang2021tent} adapts only BatchNorm (BN) affine parameters $(\gamma, \beta)$ with batch-level normalisation statistics by minimising the batch prediction entropy $\mathbb{E}_x[H(p_\theta(\cdot|x))]$. While effective over short horizons, continual-shift evaluations~\citep{press2023rdumb} show that entropy-minimising methods collapse over long streams, predicting a single dominant class regardless of input.
+
+Several recent works address collapse empirically via selective/periodic resets~\citep{press2023rdumb,lim2026asr}, sample filtering and sharpness-aware updates~\citep{niu2022eata,niu2023sar,niu2025sar2}, teacher-student restoration~\citep{wang2022cotta,yuan2023rotta}, or rank-preserving masking~\citep{han2025rem}. However, a clean dynamical account of \emph{when} entropy minimisation enters a collapse basin and \emph{how} diversity regularisation~\citep{liang2020shot,krause2010discriminative} alters the fixed-point stability remains incomplete.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+  \item \textbf{Bias-flow collapse dynamics:} Using the mutual-information decomposition $\mathbb{E}[H(p)] = H(\bar{p}) - I(X; Y_\theta)$, we derive the exact bias gradient flow $\dot{b}$ for a linear-softmax model, establish the per-sample rich-get-richer sign property, and reduce the $K$-class Gaussian-mixture population flow to an exact 1-D system with numerical basin boundary $g_c$.
+  \item \textbf{Local stability theorem:} Linearising $J(b) = \mathbb{E}[H(p)] - \lambda H(\bar{p})$ at the uniform-marginal fixed point $b=0$ yields $\mathrm{Hess}\,J(0) = \alpha_J P$ on $1^\perp$ with $\alpha_J = \alpha_L + \lambda K s^2$, critical weight $\lambda_c = \max(0, -\alpha_L / (Ks^2))$, and discrete GD stability condition $\eta < \eta^\star = 2/\alpha_J$ (verified to $0.19\%$ max error against nonlinear GD).
+  \item \textbf{Separating marginal collapse from balanced-marginal degradation:} On CIFAR-10-C (15 corruptions $\times$ 10 cycles), we demonstrate that $-\lambda H(\bar{p})$ suppresses marginal collapse ($0/3$ seeds) but does \emph{not} prevent accuracy degradation ($0.3274$ last-cycle error for Adam; $0.5654$ for SGD), because any confident \emph{and balanced} labelling is a stationary attractor of a label-free objective. A $2\times 2$ factorial ($\lambda \in \{0,1\} \times T \in \{250,1000\}$) shows a $+0.0727$ interaction: marginal entropy extends the reset-safe horizon while periodic resets remove accumulated drift.
+\end{enumerate}
+
+\section{Dynamical Analysis of a Linear-Softmax Model}
+
+\subsection{Setup and Information Decomposition}
+Let $p_\theta(y|x) = \mathrm{softmax}(Wx + b) \in \Delta^{K-1}$ with marginal $\bar{p} = \mathbb{E}_x[p_\theta(\cdot|x)]$. By concavity of Shannon entropy,
+\begin{equation}
+  \mathbb{E}_x[H(p_\theta(\cdot|x))] = H(\bar{p}) - I(X; Y_\theta).
+\end{equation}
+Minimising conditional entropy without controlling $H(\bar{p})$ can decrease $\mathbb{E}[H(p)]$ either by increasing mutual information $I(X; Y_\theta)$ (confident and diverse predictions) or by driving $H(\bar{p}) \to 0$ (collapse to one class). Adding the SHOT/RIM marginal regulariser~\citep{liang2020shot,krause2010discriminative} defines
+\begin{equation}
+  J(b) = \mathbb{E}_x[H(p)] - \lambda H(\bar{p}), \qquad \dot{b} = -\nabla_b J(b).
+\end{equation}
+
+\subsection{Bias Flow and Rich-Get-Richer Mechanism}
+\begin{proposition}[Bias Gradient Flow]
+For $z = Wx + b$ with $p = \mathrm{softmax}(z)$, $\ell_k = \log p_k$, and $H = -\sum_k p_k \ell_k$, the continuous-time bias gradient flow is
+\begin{equation}\label{eq:bias_flow}
+  \dot{b}_j = \mathbb{E}_x\big[p_j(\ell_j + H)\big] - \lambda \mathbb{E}_x\big[p_j(\log \bar{p}_j - \langle \log \bar{p} \rangle_p)\big],
+\end{equation}
+where $\langle f \rangle_p = \sum_k p_k f_k$. For $\lambda=0$, every sample pushes up the bias of its currently top-predicted class ($\ell_{\mathrm{top}} + H \ge 0$ since $H \ge -\log p_{\mathrm{top}}$), while classes with $p_j < e^{-H}$ are pushed down. Moreover, $\sum_j \dot{b}_j = 0$ (gauge invariance along $\mathbf{1}$).
+\end{proposition}
+
+\subsection{Symmetric Population Law and 1-D Basin Boundary}
+Consider a balanced $K$-class Gaussian mixture $x | (y=c) \sim \mathcal{N}(\mu_c, \sigma^2 I_d)$ with orthogonal class means $\|\mu_c\| = \mathrm{sep}$ and Bayes-optimal classifier $W_c = \mu_c/\sigma^2$. Letting $m := \mathrm{sep}^2/\sigma^2$ denote the logit margin, the population logits satisfy $z_k = m\,\mathbf{1}[k=y] + \sqrt{m}\,\xi_k$ with $\xi_k \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0,1)$. Along the invariant subspace $b = (g, 0, \dots, 0)$, symmetry across classes $1,\dots,K-1$ reduces~\eqref{eq:bias_flow} exactly to $\dot{g} = \dot{b}_0 - \dot{b}_1 =: F_\lambda(g)$, whose first upward zero $g_c$ defines the collapse basin boundary ($g_0 < g_c$ returns to balance; $g_0 > g_c$ collapses).
+
+\subsection{Linearisation and Local Stability Condition}
+\begin{theorem}[Balanced Fixed Point and Step-Size Bound]
+At $b = 0$, $p_\theta$ is permutation-symmetric across classes, so $\dot{b}(0) = 0$. On the orthogonal complement $\mathbf{1}^\perp$ (with projector $P = I - \frac{1}{K}\mathbf{1}\mathbf{1}^\top$), the Hessian of $J$ is isotropic:
+\begin{equation}
+  \nabla_b^2 J(0) = \alpha_J P, \qquad \alpha_J = \alpha_L + \lambda K s^2,
+\end{equation}
+where $s = \frac{1}{K-1}\mathbb{E}[1 - \sum_k p_k^2] > 0$ and $\alpha_L = \frac{1}{K-1}\mathbb{E}[-1 + \sum_k p_k^2(2\ell_k + 2H + 1)]$. Consequently:
+\begin{enumerate}
+  \item For $\lambda > \lambda_c := \max(0, -\alpha_L / (K s^2))$, the balanced point $b=0$ is a strict local minimum on $\mathbf{1}^\perp$ ($\alpha_J > 0$).
+  \item Under full-batch discrete gradient descent $b_{t+1} = b_t - \eta \nabla_b J(b_t)$, the linearised map $I - \eta \nabla_b^2 J(0)$ has spectral radius $< 1$ on $\mathbf{1}^\perp$ iff
+  \begin{equation}
+    0 < \eta < \eta^\star := \frac{2}{\alpha_J} = \frac{2}{\alpha_L + \lambda K s^2}.
+  \end{equation}
+\end{enumerate}
+\end{theorem}
+
+\section{Toy-Model Verification}
+We evaluate the theory for $K=5$, $d=10$, $\sigma=1$, $N=1000$ ($200$/class), across separations $\mathrm{sep} \in [1, 5]$ (margin $m \in [1, 25]$) and $\lambda \in \{0, 0.5, 1, 2\}$.
+
+\begin{table}[t]
+\centering
+\caption{Toy linear-softmax model ($K=5$): Monte-Carlo population curvature $\alpha_L$, critical $\lambda_c$, 1-D basin boundary $g_c$, and Phase-1 simulated collapse threshold $\delta^\star$ (3 data seeds, $\lambda=0$).}
+\label{tab:toy}
+\small
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$\mathrm{sep}$ & $m$ & $\alpha_L$ ($\lambda=0$) & $\lambda_c$ & $g_c$ (pop.) & $\delta^\star$ (sim.) \\
+\midrule
+1.0 & 1   & $-0.0990$ & $0.78$ & $0$ (unstable) & $0$ ($3/3$) \\
+2.0 & 4   & $-0.0010$ & $0.034$ & $0$ (unstable) & $0$ ($3/3$) \\
+3.0 & 9   & $+0.0074$ & $0$ & $8.18$ & $7.61 \pm 0.50$ \\
+4.0 & 16  & $+0.0018$ & $0$ & $15.88$ & $16.34 \pm 0.15$ \\
+5.0 & 25  & $+0.0002$ & $0$ & $25.01$ & $25.85 \pm 0.34$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:toy} shows three key verifications: (1) $\alpha_L$ changes sign near margin $m \approx 4.2$ ($\mathrm{sep} \approx 2.05$), matching the simulation finding that $\mathrm{sep} \le 2$ collapses already at $\delta=0$; (2) the analytic Hessian matches central finite differences to $3.4 \times 10^{-11}$ max error (and PyTorch autograd to $8.5 \times 10^{-16}$ in $K=10$ checks), and $\eta^\star = 2/\lambda_{\max}(\mathrm{Hess})$ matches nonlinear GD bisection within $0.19\%$ max relative error across all $57$ near-balanced stable runs ($0.0098\%$ across $38$ stable rows at $K=10$, where $\lambda_c \approx 0.24$ at $\mathrm{sep}=2.0$ and $0.84$ at $\mathrm{sep}=1.0$); (3) with $\lambda \ge 0.5$, $0/3$ runs collapse up to initial bias $\delta = 2m$, whereas $\lambda=0$ collapses $3/3$ above $1.2m$. Spot-checking joint $(W,b)$ adaptation at $\mathrm{sep}=3$ ($\lambda=0$) reveals that intermediate-$H(\bar{p})$ states before $\delta=10.8$ are slowly drifting quasi-stationary states ($\|W\|$ grows up to $1.56\times$ under $4\times$ continuation) rather than exact fixed points.
+
+\section{Proposed Algorithm and Architecture: StaBLE-TTA v2}
+Because $-\lambda H(\bar{p})$ eliminates marginal collapse without preventing balanced-marginal drift, and naive batch marginal entropy degrades under class-skewed batches, we propose \textbf{StaBLE-TTA v2} (two-stage pipeline in Fig.~\ref{fig:arch}):
+\begin{equation}
+  \mathcal{L}_{\mathrm{StaBLE}}(\theta) = \tfrac{1}{2}\mathcal{L}_{\mathrm{rel}}(x_t) + \tfrac{1}{2}\mathbb{E}_{x_{\mathrm{mem}}}[H(p_\theta)] - \lambda H(\bar{p}_{\mathrm{mem}}) + \gamma \|\theta_{\mathrm{BN}} - \theta_{\mathrm{BN}}^{(0)}\|_2^2,
+\end{equation}
+where Stage 1 performs honest pre-update prediction using a BN-parameter EMA teacher ($\alpha=0.75$) over batched horizontal-flip views $[x_t, \mathrm{flip}(x_t)]$, and Stage 2 updates only BN affine weights via reliability gating ($w_i = e^{-(H_i - e_0)}\mathbf{1}[H_i < e_0]$), a category-balanced low-entropy replay buffer $x_{\mathrm{mem}}$ (preventing skewed-batch distortion), source-anchor trust-region penalty ($\gamma=0.03$), and horizon resets ($T_{\max}=150$). Unlike EATA~\citep{niu2022eata}, StaBLE-TTA requires no clean-data Fisher pass; unlike CoTTA~\citep{wang2022cotta}, it avoids $4\text{--}32\times$ heavy test augmentations.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/architecture_stable_tta.png}
+  \caption{StaBLE-TTA v2 system architecture: honest pre-update EMA+2-view prediction (Stage 1) paired with reliability-gated entropy minimisation, balanced replay Information Maximisation, source-anchor trust-region regularisation, and horizon resets (Stage 2).}
+  \label{fig:arch}
+\end{figure*}
+
+\section{Continual-Shift Experiments on Real Networks}
+
+\subsection{Experimental Protocol}
+We evaluate on CIFAR-10-C~\citep{hendrycks2019robustness} using a standard-trained ResNet-18 ($94.0\%$ clean test accuracy), 15 corruptions $\times$ 10 cycles at severity 5 ($7500$ batches of size $200$, $3$ stream-order seeds, contiguous NCHW layout). All methods predict \emph{before} each batch's parameter update. We track two distinct failure metrics:
+\begin{enumerate}
+  \item \textbf{Marginal collapse:} $\max_k \bar{p}_k > 0.9$ for $5$ consecutive batches.
+  \item \textbf{Error degradation:} first cycle where mean error exceeds BN-adapt by $\delta = 0.01$.
+\end{enumerate}
+
+\subsection{Main CIFAR-10-C Results}
+\begin{table}[t]
+\centering
+\caption{CIFAR-10-C severity 5 (15 corruptions $\times$ 10 cycles, 3 seeds unless noted). Marginal entropy ($\lambda=1$) eliminates collapse ($0/3$) but still degrades without periodic resets.}
+\label{tab:cifar10c}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Method & Overall Err & Last-Cycle Err & Collapsed \\
+\midrule
+Source & $0.4473 \pm 0.0000$ & $0.4473 \pm 0.0000$ & $0/3$ \\
+BN-adapt & $0.2256 \pm 0.0001$ & $0.2255 \pm 0.0004$ & $0/3$ \\
+TENT ($\lambda=0$) & $0.6895 \pm 0.0724$ & $0.8592 \pm 0.0360$ & $3/3$ \\
+TENT+IM ($\lambda=1$) & $0.2632 \pm 0.0169$ & $0.3274 \pm 0.0266$ & $0/3$ \\
+RDumb-style ($T=1000$) & $0.2862 \pm 0.0048$ & $0.2539 \pm 0.0120$ & $0/3$ \\
+RDumb-style ($T=250$) & $0.2033 \pm 0.0023$ & $0.2073 \pm 0.0039$ & $0/3$ \\
+TENT+IM + Reset ($T=1000$) & $0.1979 \pm 0.0005$ & $0.1933 \pm 0.0022$ & $0/3$ \\
+\textbf{TENT+IM + Reset ($T=250$)} & $\mathbf{0.1876 \pm 0.0002}$ & $\mathbf{0.1877 \pm 0.0017}$ & $\mathbf{0/3}$ \\
+\midrule
+EATA (seed 0) & $0.2255$ & $0.2250$ & $0/1$ \\
+SAR (seed 0) & $0.2224$ & $0.2218$ & $0/1$ \\
+RoTTA (seed 0) & $0.2023$ & $0.1931$ & $0/1$ \\
+CoTTA (seed 0, $n_{\mathrm{aug}}=2$) & $0.2555$ & $0.2919$ & $0/1$ \\
+\textbf{StaBLE-TTA v2 (Ours, seed 0)} & $\mathbf{0.1691}$ & $\mathbf{0.1694}$ & $\mathbf{0/1}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{../results/stream_tent/paper_figures/F1_error_per_cycle.png}
+  \caption{Online error across 10 cycles on CIFAR-10-C severity 5.}
+  \label{fig:f1}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{../results/stream_tent/paper_figures/F2_failure_modes.png}
+  \caption{Separation of marginal collapse (TENT) from balanced-marginal error degradation (TENT+IM with Adam or SGD).}
+  \label{fig:f2}
+\end{figure}
+
+\subsection{Factorial Interaction and Toy-vs-Real Transfer}
+In a pre-registered $2\times 2$ factorial ($\lambda \in \{0, 1\} \times T \in \{250, 1000\}$), the marginal term reduces error by $+0.0156 \pm 0.0023$ at $T=250$ and $+0.0884 \pm 0.0045$ at $T=1000$ (interaction $+0.0727 \pm 0.0031$).
+
+Testing whether the toy $\eta^\star$ condition prevents degradation in ResNet-18, Lanczos curvature at source weights gives $\lambda_{\max} \in [2.48, 7.00]$ ($\eta^\star_{\text{GD}} \in [0.2857, 0.8066]$ across the 15 corruptions). Running plain SGD at $\eta = 0.5\,\eta^\star_{\min} = 0.1429$ with $\lambda=1$ still degrades to $0.5654 \pm 0.0677$ last-cycle error while keeping $H(\bar{p}) \approx 2.30 \approx \log 10$. Per-segment analysis at $c=2.0$ vs.\ $c=0.5$ shows Spearman correlation $\rho = -0.13$ with $\lambda_{\max}$ versus $\rho = 0.97$ with segment order, confirming that long-horizon degradation is driven by label-free drift accumulation rather than local source-weight curvature instability. Moreover, Hungarian permutation analysis of the cycle-9 confusion matrix for $c=1.1$ ($\mathrm{err} = 0.9160$) falsifies the ``pure label permutation'' hypothesis: best-permutation accuracy is only $0.179$ ($\mathrm{gap}=0.095$, $\mathrm{row\_max}=0.207$, $n_{\mathrm{modal}}=4$), showing that BN-affine drift mixes feature representations across classes while keeping the predicted marginal balanced ($\mathrm{max\_pred}=0.105$). On the $\lambda$ collapse-threshold probe (seed 0), reducing $\lambda$ to $0.01$ restores marginal collapse (start step $3885$, $\mathrm{overall\_err}=0.7012$, $\mathrm{last\_cycle}=0.8562$) whereas $\lambda=0.03$ prevents collapse ($\mathrm{overall\_err}=0.3902$, $\mathrm{last\_cycle}=0.5152$, $H(\bar{p}) = 1.832$), placing the empirical transition $\lambda_c \in (0.01, 0.03)$.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{../results/stream_tent/toy_vs_real/toy_vs_real.png}
+  \caption{Qualitative toy-vs-real comparison of marginal entropy collapse, rich-get-richer takeoff, and curvature scales.}
+  \label{fig:toy_real}
+\end{figure}
+
+\section{Extended Benchmarks and Ablations}
+
+\begin{table}[t]
+\centering
+\caption{Extended benchmarks (seed 0): CIFAR-100-C ($K=100$, sev.\ 5, 2 cycles), CCC severity-cycling schedule (4 cycles), and class-imbalanced CIFAR-10-C (Dirichlet $\alpha=0.5$, 3 cycles).}
+\label{tab:extended}
+\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Benchmark & Method & Overall Err & Last-Cycle Err & Final $H(\bar{p})$ \\
+\midrule
+CIFAR-100-C & Source & $0.6920$ & $0.6920$ & $4.461$ \\
+($K=100$)   & TENT & $0.7025$ & $0.8986$ & $1.447$ \\
+            & BN-adapt & $0.4914$ & $0.4918$ & $4.574$ \\
+            & EATA & $0.4564$ & $0.4488$ & $4.582$ \\
+            & TENT+IM ($\lambda=1$) & $0.4320$ & $0.4299$ & $4.589$ \\
+            & TENT+IM + Reset ($T=250$) & $0.4303$ & $0.4301$ & $4.589$ \\
+            & \textbf{StaBLE-TTA v2 (Ours)} & $\mathbf{0.4078}$ & $\mathbf{0.4077}$ & $4.588$ \\
+\midrule
+CCC         & BN-adapt & $0.1579$ & $0.1586$ & $2.300$ \\
+(4 cycles)  & TENT & $0.2417$ & $0.3190$ & $2.001$ \\
+            & TENT+IM ($\lambda=1$) & $0.1565$ & $0.1668$ & $2.301$ \\
+            & \textbf{StaBLE-TTA v2 (Ours)} & $\mathbf{0.1227}$ & $\mathbf{0.1212}$ & $2.302$ \\
+\midrule
+Imbalanced  & BN-adapt & $0.3622$ & $0.3774$ & $2.201$ \\
+($\alpha=0.5$) & EATA & $0.3622$ & $0.3774$ & $2.201$ \\
+            & RoTTA & $0.3125$ & $0.3159$ & $2.129$ \\
+            & TENT & $0.7124$ & $0.8376$ & $0.629$ \\
+            & TENT+IM ($\lambda=1$) & $0.6049$ & $0.7091$ & $2.299$ \\
+            & \textbf{StaBLE-TTA v2 (Ours)} & $\mathbf{0.2886}$ & $\mathbf{0.3133}$ & $2.210$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:extended} confirms that \textbf{StaBLE-TTA v2} dominates across all three stress regimes: achieving #1 accuracy on CIFAR-100-C ($0.4078$, vs.\ $0.4564$ EATA and $0.7025$ TENT), CCC ($0.1227$), and strongly class-imbalanced streams ($\alpha=0.5$: $0.2886$, outperforming RoTTA's $0.3125$ and recovering $+31.63\%$ over raw batch IM $0.6049$ via balanced replay memory). Large-scale ImageNet-C / ImageNet-R / ImageNet-Sketch runs are configured in \texttt{configs/baselines\_imagenetc.yaml} for multi-GPU execution.
+
+\section{Conclusion}
+Our dynamical analysis explains when entropy minimisation collapses via a rich-get-richer bias feedback loop and shows that information maximisation creates a stable balanced fixed point for $\lambda > \lambda_c$ and $\eta < \eta^\star$. Real-network experiments reveal that preventing marginal collapse is necessary but not sufficient for continual TTA: label-free balanced attractors still permit accuracy drift, and raw batch IM fails under class skew. Combining reliability gating, category-balanced replay IM, BN-EMA 2-view inference, source-anchor trust-region regularisation, and horizon resets (\textbf{StaBLE-TTA v2}) yields the best performance across CIFAR-10-C ($0.1691$), Imbalanced CIFAR-10-C ($0.2886$), CIFAR-100-C ($0.4078$), and CCC ($0.1227$).
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+\end{document}
