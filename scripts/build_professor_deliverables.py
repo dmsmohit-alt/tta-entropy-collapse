@@ -263,14 +263,15 @@ def build_professor_pptx() -> Path:
     ], space_after=5)
     _replace_box_with_image(s7, s7.shapes[10], [s7.shapes[11], s7.shapes[12]], fig_dir / "architecture_stable_tta.png")
 
-    # Slide 8: 08 Results / Output + F1 & F2 Graphs
+    # Slide 8: 08 Results / Output + F1 & F2 Graphs (set text BEFORE removing placeholder shapes!)
     s8 = prs.slides[7]
-    _replace_box_with_image(s8, s8.shapes[8], [s8.shapes[9]], pfig_dir / "F1_error_per_cycle.png")
-    _replace_box_with_image(s8, s8.shapes[10], [s8.shapes[11]], pfig_dir / "F2_failure_modes.png")
     _set_slide_text(s8.shapes[13], [
         ("• #1 on All 4 Continual Benchmarks: CIFAR-10-C (10 cycles): 83.09% acc (0.1691 err vs. RoTTA 79.77%, SAR 77.76%, EATA 77.45%, TENT 31.05%).", 10.8, True, DARK_TEAL_PPTX),
         ("• Class-Imbalanced (alpha=0.5): 71.14% acc (beats RoTTA 68.75% & v1 58.07%) | CIFAR-100-C: 59.22% acc (+29.47% vs TENT) | CCC: 87.73% acc | 124/124 tests pass.", 10.5, False, INK_PPTX),
     ], space_after=3)
+    s8_b1, s8_t1, s8_b2, s8_t2 = s8.shapes[8], s8.shapes[9], s8.shapes[10], s8.shapes[11]
+    _replace_box_with_image(s8, s8_b1, [s8_t1], pfig_dir / "F1_error_per_cycle.png")
+    _replace_box_with_image(s8, s8_b2, [s8_t2], pfig_dir / "F2_failure_modes.png")
 
     # Slide 9: 09 Applications & Future Work
     s9 = prs.slides[8]
@@ -522,7 +523,7 @@ def _docx_table(doc: Document, headers: list[str], rows: list[list[str]], highli
     sp.paragraph_format.space_after = Pt(4)
 
 
-def build_report_docx_and_pdf() -> tuple[Path, Path]:
+def build_report_docx_and_pdf(compile_pdf: bool = True) -> tuple[Path, Path]:
     doc = Document()
     for sec in doc.sections:
         sec.top_margin = Inches(0.65)
@@ -1198,7 +1199,7 @@ def _predict_logits(self, x: Tensor) -&gt; Tensor:
 """
     out_html.write_text(html, encoding="utf-8")
     print("Saved HTML:", out_html)
-    if EDGE.exists():
+    if compile_pdf and EDGE.exists():
         with tempfile.TemporaryDirectory() as udir:
             subprocess.run(
                 [
@@ -1218,8 +1219,12 @@ def _predict_logits(self, x: Tensor) -&gt; Tensor:
 
 
 def main() -> None:
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--no-pdf", action="store_true", help="Skip Edge headless PDF compilation step")
+    args = ap.parse_args()
     build_professor_pptx()
-    build_report_docx_and_pdf()
+    build_report_docx_and_pdf(compile_pdf=not args.no_pdf)
 
 
 if __name__ == "__main__":

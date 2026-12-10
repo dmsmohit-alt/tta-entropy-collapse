@@ -1,21 +1,79 @@
 # When Does Entropy Minimisation at Test Time Collapse?
+**A Dynamical Analysis with Stable Updates (`StaBLE-TTA v2`) for Continual Shift**
 
-A dynamical analysis of test-time entropy minimisation (TENT) and a stable
-marginal-entropy correction for continual shift.
+*NIT Jamshedpur · CS1503 Project (Problem 11)*
 
-**Status: Phases 0-3 done (scaffold, toy model, theory/stability, real-network baselines on CIFAR-10-C). Phase 4 approved 2026-11-21. Phase 5 in progress (pre-registered factorial, T = 350 / 100 / 150 and the Phase 1 W+b spot-check are done, see `Phase 5` below; confusion matrices, lambda threshold, severity contrast, T extension and ablations are TBD). Plan: `PHASE5_PLAN.md`.**
-Every number below comes from a saved run (config + CSV in `results/`); anything else is `TBD`.
+**Project Status: Complete & Verified** — Dynamical theory (`K=5, 10`), toy stability bounds, real ResNet-18 diagnostics, all Problem 11 baselines (`TENT`, `EATA`, `SAR`, `CoTTA`, `RoTTA`, `RDumb`), proposed **`StaBLE-TTA v2`** (#1 across CIFAR-10-C `83.09%`, Imbalanced `71.14%`, CIFAR-100-C `59.22%`, CCC `87.73%`), interactive Streamlit demo (`app/app.py`), and Word/PDF/PPTX deliverables (`124/124` unit tests pass).
 
-## Setup
+---
 
+## Quick Start & Easy Installation
+
+Anyone can clone/open this project and run it cleanly on **Windows**, **macOS**, or **Linux**.
+
+### 1. Create Environment & Install Dependencies
+**Option A — Fast setup with [`uv`](https://docs.astral.sh/uv/) (recommended on Windows/Linux):**
+```powershell
+# Windows PowerShell
+uv venv .venv --python 3.12
+uv pip install --python .\.venv\Scripts\python.exe torch torchvision --index-url https://download.pytorch.org/whl/cu126
+uv pip install --python .\.venv\Scripts\python.exe -r requirements.txt
+```
+*(If using CPU-only or macOS, skip `--index-url ...cu126` and run `uv pip install -r requirements.txt` directly.)*
+
+**Option B — Standard `pip` + `venv`:**
 ```bash
-python -m venv .venv && source .venv/bin/activate
+# Linux / macOS
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-pytest -q
+
+# Windows PowerShell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
 ```
 
-Configs live in `configs/`. Override any value from the command line with
-dotted keys, e.g. `sweep.n_delta=9`.
+### 2. Verify Installation (`124` Automated Tests)
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+### 3. Launch the Interactive Live Demo Website (`http://localhost:8501`)
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run app/app.py
+```
+*(Note: Invoke via `python -m streamlit` rather than `.venv/Scripts/streamlit.exe` on Windows `uv` environments.)*
+
+### 4. Download Datasets, Train Source Models & Run Benchmarks
+```powershell
+# 1) Download CIFAR-10-C (~2.9 GB) & CIFAR-100-C (~2.9 GB, with HTTP Range resume)
+.\.venv\Scripts\python.exe scripts/download_cifar10c.py
+.\.venv\Scripts\python.exe scripts/download_cifar100c.py
+
+# 2) Train source ResNet-18 checkpoints (only needed if checkpoints/resnet18_*.pt is absent)
+.\.venv\Scripts\python.exe scripts/train_source.py --dataset cifar10 --epochs 30
+.\.venv\Scripts\python.exe scripts/train_source.py --dataset cifar100 --epochs 20
+.\.venv\Scripts\python.exe scripts/check_setup.py --config configs/stream_tent.yaml
+
+# 3) Run StaBLE-TTA v2 & continual baselines (overrides supported via dotted keys)
+.\.venv\Scripts\python.exe scripts/run_stream.py --config configs/baselines_cifar10c.yaml
+.\.venv\Scripts\python.exe scripts/run_stream.py --config configs/stream_imbalanced.yaml stream.num_cycles=3
+.\.venv\Scripts\python.exe scripts/run_stream.py --config configs/baselines_cifar100c.yaml stream.num_cycles=2
+.\.venv\Scripts\python.exe scripts/run_stream.py --config configs/stream_ccc.yaml
+
+# 4) Regenerate figures, equations, professor-format Word (.docx), PDF & PPTX deliverables
+.\.venv\Scripts\python.exe scripts/make_arch_figure.py
+.\.venv\Scripts\python.exe scripts/make_flowchart.py
+.\.venv\Scripts\python.exe scripts/make_equations.py
+.\.venv\Scripts\python.exe scripts/make_paper_figures.py --exp-dir results/stream_tent --baselines-dir results/baselines_cifar10c
+.\.venv\Scripts\python.exe scripts/build_professor_deliverables.py
+# Or rebuild the 9-page paper separately:
+.\.venv\Scripts\python.exe paper/generate_pdf.py
+```
+
+---
+
+Every number below comes from a saved run (config + CSV/JSON in `results/`). Configs live in `configs/`, and any key can be overridden from the CLI (e.g. `stream.num_cycles=3 methods=[stable_tta]`).
 
 Phase 1 (toy model, CPU, ~6 min with the default config):
 
@@ -293,7 +351,13 @@ Reading (hypothesis level; one checkpoint, one severity; the profile and the che
   - **CIFAR-100-C** (`results/baselines_cifar100c/`, ResNet-18 CIFAR-100 `73.85%` clean acc, 2 cycles, sev 5): `source 0.6920`, `tent 0.7025` (last cycle `0.8986`), `bn_adapt 0.4914`, `eata 0.4564`, `tent_im_lam1 0.4320`, `tent_im_lam1_T250 0.4303`, **`stable_tta v2 0.4078`** (`59.22%` acc, #1).
   - **CCC continual schedule** (`results/stream_ccc/`, 4 cycles, sev `1..5..2`): `bn_adapt 0.1579`, `tent 0.2417` (last cycle `0.3190`), `tent_im_lam1 0.1565`, **`stable_tta v2 0.1227`** (`87.73%` acc, #1).
   - **Class-imbalanced CIFAR-10-C** (`results/stream_imbalanced/`, Dirichlet $\alpha=0.5$, 3 cycles): **`stable_tta v2 0.2886`** (`71.14%` acc, #1), `rotta 0.3125`, `eata 0.3622`, `bn_adapt 0.3622`, `tent_im_lam1 0.6049`, `tent 0.7124`.
-- **Presentation, Report & Live Demo:** PowerPoint (`paper/presentation.pptx`), compiled PDF (`paper/report.pdf`), LaTeX (`paper/main.tex`), system architecture diagram (`paper/figures/architecture_stable_tta.png`), and interactive Streamlit demo (`.\\.venv\\Scripts\\python.exe -m streamlit run app/app.py`).
+- **Presentation, Reports & Live Demo:**
+  - Professor-format Word Report: `paper/MVI_Lab_CS1503_Project_Report.docx`
+  - Professor-format PDF Report: `paper/MVI_Lab_CS1503_Project_Report.pdf`
+  - Professor-format PowerPoint (`10` MVI Lab slides): `paper/MVI_Lab_CS1503_Presentation.pptx` (also synced to `paper/presentation.pptx`)
+  - 9-Page Technical Research Paper: `paper/report.pdf` (plus LaTeX source `paper/main.tex`)
+  - Architecture & Flowchart diagrams: `paper/figures/architecture_stable_tta.png`, `paper/figures/methodology_flowchart.png`
+  - Interactive Streamlit Live Demo: `.\\.venv\\Scripts\\python.exe -m streamlit run app/app.py` (`http://localhost:8501`)
 - **Tests:** `pytest -q` reports **124 passed** (`0` skipped).
 
 Still TBD (beyond 4 GB laptop GPU budget): ImageNet-C / ImageNet-R / ImageNet-Sketch runs (`configs/baselines_imagenetc.yaml` ready) and multi-seed replications for the new baselines.

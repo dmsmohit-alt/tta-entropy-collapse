@@ -1,15 +1,21 @@
-# Phase 0 (core). Versions are minimums; pin exact versions after your first
-# successful run with `pip freeze > requirements.lock.txt` for full reproducibility.
+# Core scientific & deep-learning stack (tested with Python 3.12.16 on CUDA 12.6)
+# For NVIDIA CUDA GPUs on Windows/Linux, install PyTorch with the matching CUDA index first, e.g.:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
 numpy>=1.24
 scipy>=1.10
 pandas>=2.0
 matplotlib>=3.7
 pyyaml>=6.0
+pillow>=10.0
 torch>=2.0
+torchvision>=0.15
 pytest>=7.0
 
-# Phase 3 and later:
-torchvision>=0.15          # Phase 3 (only scripts/train_source.py needs it). With CUDA: install the build matching your torch
-# robustbench              # optional: pip install git+https://github.com/RobustBench/robustbench.git  (model.source=robustbench)
-# imagecorruptions       # Phase 3 fallback if CIFAR-10-C cannot be downloaded
-# streamlit              # Phase 6
+# Interactive live demo & automated report/presentation generators
+streamlit>=1.35
+python-pptx>=1.0
+python-docx>=1.1
+
+# Optional fallbacks (only needed for RobustBench weights or synthetic corruptions without CIFAR-C download)
+# robustbench              # pip install git+https://github.com/RobustBench/robustbench.git
+# imagecorruptions
