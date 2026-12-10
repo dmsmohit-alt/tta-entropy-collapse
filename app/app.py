@@ -57,7 +57,16 @@ with tab1:
     model, dev = load_model_cached()
     c10_root = REPO / "data_cache" / "CIFAR-10-C"
     if model is None or not c10_root.exists():
-        st.warning("Requires checkpoints/resnet18_cifar10_seed0.pt and data_cache/CIFAR-10-C/.")
+        missing = []
+        if model is None:
+            missing.append("`checkpoints/resnet18_cifar10_seed0.pt` (run `python scripts/train_source.py --dataset cifar10`)")
+        if not c10_root.exists():
+            missing.append("`data_cache/CIFAR-10-C/` (run `python scripts/download_cifar10c.py`)")
+        st.warning(
+            "Live CIFAR-10-C adaptation requires local weights and data (excluded from git by `.gitignore`):\n- "
+            + "\n- ".join(missing)
+            + "\n\n**Tab 2 (Dynamical Theory Simulator)** works immediately with zero downloads."
+        )
     else:
         colA, colB, colC = st.columns(3)
         corruption = colA.selectbox("Corruption", list(CORRUPTIONS_15), index=0)
@@ -182,3 +191,5 @@ with tab3:
     f6 = REPO / "results" / "stream_tent" / "toy_vs_real" / "toy_vs_real.png"
     if f6.exists():
         st.image(str(f6), caption="F6: Toy-vs-Real Comparison", use_container_width=True)
+    if not agg_path.exists() and not bdir.exists():
+        st.info("No local `results/` benchmark outputs found yet. Run `python scripts/run_stream.py` and `python scripts/make_paper_figures.py` to populate live tables and F1–F6 charts.")

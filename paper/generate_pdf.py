@@ -7,44 +7,62 @@ Usage:
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
 import pandas as pd
 
 REPO = Path(__file__).resolve().parents[1]
-EDGE = Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
+
+
+def _find_browser() -> Path | None:
+    """Locate a headless Chromium/Edge binary across Windows, macOS, and Linux."""
+    for name in ("msedge", "microsoft-edge", "google-chrome", "chromium", "chromium-browser"):
+        found = shutil.which(name)
+        if found:
+            return Path(found)
+    for p in (
+        Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
+        Path(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"),
+        Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
+    ):
+        if p.exists():
+            return p
+    return None
 
 
 def load_baseline_rows() -> list[dict]:
     rows = []
-    agg = pd.read_csv(REPO / "results" / "stream_tent" / "aggregate.csv")
-    wanted = [
-        ("source", "Source"),
-        ("bn_adapt", "BN-adapt"),
-        ("tent", "TENT (lam=0)"),
-        ("tent_im_lam1", "TENT+IM (lam=1)"),
-        ("rdumb_T1000", "RDumb-style (T=1000)"),
-        ("rdumb_T250", "RDumb-style (T=250)"),
-        ("tent_im_lam1_T1000", "TENT+IM + Reset (T=1000)"),
-        ("tent_im_lam1_T250", "TENT+IM + Reset (T=250)"),
-        ("tent_im_lam0p01", "TENT+IM (lam=0.01, seed 0)"),
-        ("tent_im_lam0p03", "TENT+IM (lam=0.03, seed 0)"),
-    ]
-    for key, label in wanted:
-        sub = agg[agg["method"] == key]
-        if sub.empty:
-            continue
-        r = sub.iloc[0]
-        std_o = f" ± {r['overall_err_std']:.4f}" if pd.notna(r["overall_err_std"]) else ""
-        std_l = f" ± {r['err_last_cycle_std']:.4f}" if pd.notna(r["err_last_cycle_std"]) else ""
-        rows.append({
-            "label": label,
-            "seeds": int(r["n_runs"]),
-            "overall": f"{r['overall_err_mean']:.4f}{std_o}",
-            "last": f"{r['err_last_cycle_mean']:.4f}{std_l}",
-            "collapsed": f"{int(r['n_collapsed'])}/{int(r['n_runs'])}",
-        })
+    agg_path = REPO / "results" / "stream_tent" / "aggregate.csv"
+    if agg_path.exists():
+        agg = pd.read_csv(agg_path)
+        wanted = [
+            ("source", "Source"),
+            ("bn_adapt", "BN-adapt"),
+            ("tent", "TENT (lam=0)"),
+            ("tent_im_lam1", "TENT+IM (lam=1)"),
+            ("rdumb_T1000", "RDumb-style (T=1000)"),
+            ("rdumb_T250", "RDumb-style (T=250)"),
+            ("tent_im_lam1_T1000", "TENT+IM + Reset (T=1000)"),
+            ("tent_im_lam1_T250", "TENT+IM + Reset (T=250)"),
+            ("tent_im_lam0p01", "TENT+IM (lam=0.01, seed 0)"),
+            ("tent_im_lam0p03", "TENT+IM (lam=0.03, seed 0)"),
+        ]
+        for key, label in wanted:
+            sub = agg[agg["method"] == key]
+            if sub.empty:
+                continue
+            r = sub.iloc[0]
+            std_o = f" ± {r['overall_err_std']:.4f}" if pd.notna(r["overall_err_std"]) else ""
+            std_l = f" ± {r['err_last_cycle_std']:.4f}" if pd.notna(r["err_last_cycle_std"]) else ""
+            rows.append({
+                "label": label,
+                "seeds": int(r["n_runs"]),
+                "overall": f"{r['overall_err_mean']:.4f}{std_o}",
+                "last": f"{r['err_last_cycle_mean']:.4f}{std_l}",
+                "collapsed": f"{int(r['n_collapsed'])}/{int(r['n_runs'])}",
+            })
 
     bdir = REPO / "results" / "baselines_cifar10c"
     for key, label in [("eata", "EATA"), ("sar", "SAR"), ("rotta", "RoTTA"), ("cotta", "CoTTA"), ("stable_tta", "StaBLE-TTA (Ours)")]:
@@ -282,11 +300,12 @@ def main() -> None:
     pdf_path = REPO / "paper" / "report.pdf"
     html_path.write_text(html, encoding="utf-8")
     print("Wrote:", html_path)
-    if EDGE.exists():
+    browser = _find_browser()
+    if browser is not None:
         import tempfile
         with tempfile.TemporaryDirectory() as udir:
             cmd = [
-                str(EDGE),
+                str(browser),
                 "--headless",
                 "--disable-gpu",
                 f"--user-data-dir={udir}",

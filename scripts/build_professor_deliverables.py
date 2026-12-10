@@ -27,10 +27,23 @@ from pptx.dml.color import RGBColor as PptxRGB
 from pptx.util import Inches as PptxIn, Pt as PptxPt
 
 REPO = Path(__file__).resolve().parents[1]
-TEMPLATE_PPTX = Path(
-    r"C:\Users\Dhirendra\.gemini\antigravity\brain\c4832e97-141b-4a0b-8974-3b840eb86b1b\.user_uploaded\media_1796835277987_7938032d.pptx"
-)
-EDGE = Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
+TEMPLATE_PPTX = REPO / "paper" / "MVI_Lab_Template.pptx"
+
+
+def _find_browser() -> Path | None:
+    """Locate a headless Chromium/Edge binary across Windows, macOS, and Linux."""
+    for name in ("msedge", "microsoft-edge", "google-chrome", "chromium", "chromium-browser"):
+        found = shutil.which(name)
+        if found:
+            return Path(found)
+    for p in (
+        Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
+        Path(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"),
+        Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
+    ):
+        if p.exists():
+            return p
+    return None
 
 PROJECT_TITLE = (
     "When Does Entropy Minimisation at Test Time Collapse? "
@@ -68,49 +81,52 @@ INK_PPTX = PptxRGB(0x1C, 0x28, 0x33)
 # --------------------------------------------------------------------------- Live Results Loaders
 def load_cifar10c_table() -> list[list[str]]:
     rows: list[list[str]] = []
-    agg = pd.read_csv(REPO / "results" / "stream_tent" / "aggregate.csv")
-    wanted = [
-        ("source", "Source (No Adapt)"),
-        ("tent", "TENT (lam=0)"),
-        ("tent_im_lam1", "TENT + IM (lam=1)"),
-        ("bn_adapt", "BN-adapt"),
-        ("rdumb_T1000", "RDumb-style (T=1000)"),
-        ("rdumb_T250", "RDumb-style (T=250)"),
-        ("tent_im_lam1_T1000", "TENT+IM + Reset (T=1000)"),
-        ("tent_im_lam1_T250", "TENT+IM + Reset (T=250)"),
-        ("tent_im_lam0p01", "TENT+IM (lam=0.01, seed 0)"),
-        ("tent_im_lam0p03", "TENT+IM (lam=0.03, seed 0)"),
-    ]
-    for key, label in wanted:
-        sub = agg[agg["method"] == key]
-        if sub.empty:
-            continue
-        r = sub.iloc[0]
-        o_acc = (1.0 - r["overall_err_mean"]) * 100.0
-        l_acc = (1.0 - r["err_last_cycle_mean"]) * 100.0
-        rows.append([
-            label,
-            str(int(r["n_runs"])),
-            f"{r['overall_err_mean']:.4f} ({o_acc:.2f}%)",
-            f"{r['err_last_cycle_mean']:.4f} ({l_acc:.2f}%)",
-            f"{int(r['n_collapsed'])}/{int(r['n_runs'])}",
-        ])
+    agg_path = REPO / "results" / "stream_tent" / "aggregate.csv"
+    if agg_path.exists():
+        agg = pd.read_csv(agg_path)
+        wanted = [
+            ("source", "Source (No Adapt)"),
+            ("tent", "TENT (lam=0)"),
+            ("tent_im_lam1", "TENT + IM (lam=1)"),
+            ("bn_adapt", "BN-adapt"),
+            ("rdumb_T1000", "RDumb-style (T=1000)"),
+            ("rdumb_T250", "RDumb-style (T=250)"),
+            ("tent_im_lam1_T1000", "TENT+IM + Reset (T=1000)"),
+            ("tent_im_lam1_T250", "TENT+IM + Reset (T=250)"),
+            ("tent_im_lam0p01", "TENT+IM (lam=0.01, seed 0)"),
+            ("tent_im_lam0p03", "TENT+IM (lam=0.03, seed 0)"),
+        ]
+        for key, label in wanted:
+            sub = agg[agg["method"] == key]
+            if sub.empty:
+                continue
+            r = sub.iloc[0]
+            o_acc = (1.0 - r["overall_err_mean"]) * 100.0
+            l_acc = (1.0 - r["err_last_cycle_mean"]) * 100.0
+            rows.append([
+                label,
+                str(int(r["n_runs"])),
+                f"{r['overall_err_mean']:.4f} ({o_acc:.2f}%)",
+                f"{r['err_last_cycle_mean']:.4f} ({l_acc:.2f}%)",
+                f"{int(r['n_collapsed'])}/{int(r['n_runs'])}",
+            ])
 
     bdir = REPO / "results" / "baselines_cifar10c"
-    for key, label in [("eata", "EATA"), ("sar", "SAR"), ("cotta", "CoTTA"), ("rotta", "RoTTA"), ("stable_tta", "StaBLE-TTA v2 (Ours)")]:
-        sfiles = sorted((bdir / key).glob("*_seed*/summary.json"))
-        if not sfiles:
-            continue
-        j = json.loads(sfiles[0].read_text())
-        o_acc = (1.0 - j["overall_err"]) * 100.0
-        l_acc = (1.0 - j["err_last_cycle"]) * 100.0
-        rows.append([
-            f"{label} (seed 0)",
-            str(len(sfiles)),
-            f"{j['overall_err']:.4f} ({o_acc:.2f}%)",
-            f"{j['err_last_cycle']:.4f} ({l_acc:.2f}%)",
-            "1/1" if j["collapsed"] else "0/1",
-        ])
+    if bdir.exists():
+        for key, label in [("eata", "EATA"), ("sar", "SAR"), ("cotta", "CoTTA"), ("rotta", "RoTTA"), ("stable_tta", "StaBLE-TTA v2 (Ours)")]:
+            sfiles = sorted((bdir / key).glob("*_seed*/summary.json"))
+            if not sfiles:
+                continue
+            j = json.loads(sfiles[0].read_text())
+            o_acc = (1.0 - j["overall_err"]) * 100.0
+            l_acc = (1.0 - j["err_last_cycle"]) * 100.0
+            rows.append([
+                f"{label} (seed 0)",
+                str(len(sfiles)),
+                f"{j['overall_err']:.4f} ({o_acc:.2f}%)",
+                f"{j['err_last_cycle']:.4f} ({l_acc:.2f}%)",
+                "1/1" if j["collapsed"] else "0/1",
+            ])
     return rows
 
 
@@ -1199,11 +1215,12 @@ def _predict_logits(self, x: Tensor) -&gt; Tensor:
 """
     out_html.write_text(html, encoding="utf-8")
     print("Saved HTML:", out_html)
-    if compile_pdf and EDGE.exists():
+    browser = _find_browser()
+    if compile_pdf and browser is not None:
         with tempfile.TemporaryDirectory() as udir:
             subprocess.run(
                 [
-                    str(EDGE),
+                    str(browser),
                     "--headless",
                     "--disable-gpu",
                     f"--user-data-dir={udir}",
