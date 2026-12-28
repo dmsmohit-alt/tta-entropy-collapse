@@ -3,7 +3,46 @@
 
 *NIT Jamshedpur · CS1503 Project (Problem 11)*
 
-**Project Status: Complete & Verified** — Dynamical theory (`K=5, 10`), toy stability bounds, real ResNet-18 diagnostics, all Problem 11 baselines (`TENT`, `EATA`, `SAR`, `CoTTA`, `RoTTA`, `RDumb`), proposed **`StaBLE-TTA v2`** (#1 across CIFAR-10-C `83.09%`, Imbalanced `71.14%`, CIFAR-100-C `59.22%`, CCC `87.73%`), interactive Streamlit demo (`app/app.py`), and Word/PDF/PPTX deliverables (`124/124` unit tests pass).
+**Project Status: Updated with Corrected CIFAR-10-C Comparisons** — Dynamical theory (`K=5`), toy stability bounds, real ResNet-18 diagnostics, corrected 3-cycle and 10-cycle CIFAR-10-C comparisons (`EATA`, `RDumb`, `StaBLE-TTA` without flip augmentation, `BN-adapt`), and interactive Streamlit demo (`app/app.py`).
+
+## Corrected EATA / RDumb / StaBLE-TTA Comparisons (CIFAR-10-C)
+
+Both experiments below use CIFAR-10-C severity 5, `batch_size=64`, contiguous `nchw` layout, seeds `0, 1, 2` (identical batch order across methods), `d_margin=0.4` and `e_margin=0.4*ln(10)` for EATA and RDumb, EATA diagonal Fisher (`fisher_alpha=1.0`) computed on 2,000 clean CIFAR-10 training images (`train=True`, no test overlap), RDumb with ETA loss (`fisher_alpha=0.0`) and model/optimizer reset every `T=1000` steps, and `StaBLE-TTA` with `use_flip=false`. Earlier EATA runs using `d_margin=0.05` and clean test-data Fisher (`train=False`) are **superseded**.
+
+### Experiment A: 10-Cycle Comparison (`configs/rdumb_long_cifar10c.yaml`, `results/rdumb_long_cifar10c/aggregate.csv`)
+
+23,400 steps/run (10 cycles × 15 corruptions × 156 batches), mean ± sample std (`ddof=1`) over 3 seeds:
+
+| Method | Overall Err | Last-Cycle Err (`c9`) | Collapsed |
+|---|---:|---:|:---:|
+| `eata_lr0p00025` | `0.1849 ± 0.0003` | `0.1855 ± 0.0009` | `0/3` |
+| `stable_tta_T250` | `0.1893 ± 0.0004` | `0.1889 ± 0.0017` | `0/3` |
+| `rdumb_lr0p005` | `0.1938 ± 0.0007` | `0.1923 ± 0.0008` | `0/3` |
+
+In this 10-cycle experiment, `eata_lr0p00025` has the lowest overall and last-cycle error across all 3 seeds, followed by `stable_tta_T250` and `rdumb_lr0p005`. From `results/rdumb_long_cifar10c/aggregate_per_cycle.csv`, `eata_lr0p00025` reaches its minimum at cycle 4 (`0.1819`) and rises slowly thereafter to cycle 9 (`0.1855`).
+
+### Experiment B: 3-Cycle Comparison (separate experiment; `configs/rdumb_fixed_cifar10c.yaml`, `results/rdumb_fixed_cifar10c/aggregate.csv`)
+
+7,020 steps/run (3 cycles × 15 corruptions × 156 batches), mean ± sample std (`ddof=1`) over 3 seeds:
+
+| Method | Overall Err | Last-Cycle Err (`c2`) | Collapsed |
+|---|---:|---:|:---:|
+| `eata_lr0p00025` | `0.1885 ± 0.0004` | `0.1826 ± 0.0006` | `0/3` |
+| `stable_tta_T250` | `0.1892 ± 0.0007` | `0.1895 ± 0.0007` | `0/3` |
+| `stable_tta_T150` | `0.1921 ± 0.0008` | `0.1924 ± 0.0011` | `0/3` |
+| `rdumb_lr0p005` | `0.1935 ± 0.0013` | `0.1949 ± 0.0014` | `0/3` |
+| `rdumb_lr0p00025` | `0.2065 ± 0.0004` | `0.2061 ± 0.0010` | `0/3` |
+| `bn_adapt` | `0.2316 ± 0.0002` | `0.2318 ± 0.0007` | `0/3` |
+| `eata_lr0p005` | `0.2657 ± 0.0079` | `0.3196 ± 0.0321` | `0/3` |
+
+In this 3-cycle experiment, `eata_lr0p00025` again has the lowest overall and last-cycle error; `eata_lr0p005` degrades over cycles without marginal collapse (`0/3`). At `lr=0.005`, RDumb (`0.1935`) was much better than EATA without reset (`0.2657`).
+
+### Limitations of These Two Experiments
+
+- Corruptions repeat each cycle (the same 15 CIFAR-10-C corruptions cycled 3 or 10 times), which can favour non-resetting methods that retain adaptation across repeated corruptions.
+- Learning rates were chosen from shorter runs on the same CIFAR-10-C data rather than on a separate holdout set.
+- `eata_lr0p00025` error rose slowly after cycle 4 in the 10-cycle run (`0.1819` at cycle 4 to `0.1855` at cycle 9), so behavior beyond 10 cycles is untested.
+- The ImageNet-scale Continually Changing Corruptions (CCC) benchmark from the RDumb paper was not tested.
 
 ---
 
@@ -216,8 +255,8 @@ only; TENT is layout-sensitive (above), and the layout study (3 seeds, 1 cycle) 
 Methods (all via `tta.<name>` in the configs; `kind: tent` with options):
 - `lam > 0`: loss = E[H(p)] - lam * H(p_bar) on the batch ("TENT + marginal entropy", SHOT-style information maximisation). `lam = 0` is bit-identical to Phase 3's TENT (test).
 - `reset_every: T`: RDumb-style baseline = reset the BN parameters *and the Adam state* every T steps, before processing batch t (t % T == 0, t > 0).
-  Verified from the RDumb paper page (arXiv 2306.05401): fixed period T = 1000 steps, resets to the pre-trained weights, ETA-style loss, SGD lr 2.5e-4, batch 64, ImageNet-scale;
-  it gives **no CIFAR-10-C settings**, so ours is "RDumb-style", not a reproduction.
+  Verified from the RDumb paper (Press et al., NeurIPS 2023, arXiv:2306.05401v2): fixed period T = 1000 steps, resets to the pre-trained weights, ETA-style loss, batch 64, ImageNet-scale main experiments;
+  the paper also includes CIFAR-10 experiments in **Appendix F** (evaluating Tent on long CIFAR-10-C severity-5 and gradual streams, reporting that Tent did not collapse there), though our earlier `reset_every: T` runs with TENT loss and Adam lr 1e-3 are "RDumb-style", not exact reproductions. For our corrected ETA-based RDumb runs on CIFAR-10-C, see the top section (`results/rdumb_fixed_cifar10c/aggregate.csv` and `results/rdumb_long_cifar10c/aggregate.csv`).
 - SGD arm: plain gradient descent (momentum 0) with `eta = c * 2/lambda_max`, lambda_max measured by `scripts/measure_curvature.py`. The theory's eta* = 2/lambda is for GD, not Adam, so the Adam main comparison is only *qualitatively* linked to it.
 
 Decisions (user-approved): lam = 1 and T = 1000 are a-priori primaries; sweeps lam in {0.1, 0.5, 1, 2} and T in {250, 500, 1000, 2000} are reported in full;
@@ -330,7 +369,7 @@ Reading (hypothesis level; one checkpoint, one severity; the profile and the che
 **Phase 1 W+b spot-check** (`scripts/spotcheck_wb_fixed_points.py`, run `toy_wb_spotcheck/c94b4610`; toy sep 3; 3 seeds x 25 deltas = 75 states; user-reported): 14 intermediate states (tau log K <= H(p_bar) <= 0.9 log K, delta/margin 0.95-1.15) and 3 collapsed states (the delta = 10.8 point, as in the sweep). **None of the 14 passes the stationarity criterion fixed beforehand** (grad norm < 1e-4, |dH(p_bar)| < 1e-3 and prediction change < 0.5% over a continuation of 4 x the budget): gradient norm at the end of the sweep budget is 1.2e-3 to 2.0e-3 (max 0.00197); H(p_bar) still moves by up to 0.0031 in the continuation; predictions change in at most 0.2% of samples; ||W|| grows by up to 1.56x (for example 23.1 to 35.6). Perturbations of norm 0.01 (3 random directions) end 0.0046-0.0087 from the unperturbed continuation, i.e. they do not grow. No intermediate state collapsed during the 4x continuation. Reading: slowly drifting quasi-stationary states (weights keep growing while predictions and H(p_bar) are nearly frozen), not exact fixed points. The sweep's 'no collapse before delta = 10.8' holds at the finite budget plus a 4x continuation, not as a proof for t to infinity. Thresholds and the 'intermediate' band are our choices (stored in summary.json).
 
 **Phase 5 follow-ups completed on saved results (2026-12-09):**
-- **Confusion-matrix rerun (`configs/stream_confusion_rerun.yaml`, seed 0, `results/confusion_rerun/confusion_analysis.csv`):**
+- **Confusion-matrix rerun (`configs/stream_confusion_rerun.yaml`, seed 0, `results/confusion_rerun/confusion_analysis.csv` — result file not committed in this repo):**
   - **P0 determinism passes:** `tent_im_lam1` overall `0.2727` and `tent_im_sgd_lam1_c1p1` overall `0.6244` (last-cycle `0.9160`) match `stream_tent` exactly.
   - **P1/P2 (`c=1.1`, last cycle) FALSIFIED (`perm_acc = 0.179 < 0.25`):** `acc = 0.084`, `perm_acc = 0.179`, `gap = 0.095`, `row_max = 0.207`, `n_modal = 4`, `max_pred = 0.105`. Even though only BN affine parameters are adapted, the class clusters themselves mix/degrade (`perm_acc < 0.25`) rather than forming a clean one-to-one permutation of intact clusters.
   - **P3 (`tent_im_lam1` Adam, last cycle):** `gap = 0.000 <= 0.02` (no permutation), `top5_off = 0.210 < 0.35` (errors distributed beyond top-5 pairs: `dog->cat 0.019`, `airplane->ship 0.014`, `cat->dog 0.013`). **P4 (`bn_adapt`):** `gap = 0.000 <= 0.005` passes.
@@ -339,19 +378,12 @@ Reading (hypothesis level; one checkpoint, one severity; the profile and the che
   - `tent_im_lam0p03` (`lam = 0.03`): `overall_err = 0.3902`, `last_cycle_err = 0.5152`, **not collapsed (`0/1`)**, `final_H_bar_ema = 1.8321`, `max_top_frac = 0.500`.
   - Pre-registered `P1`/`P3` pass (`err(0.03) >= 0.2653` and no collapse at `0.03`); empirical critical threshold $\lambda_c \in (0.01, 0.03)$ (1 seed; seeds 1–2 of boundary values still needed per decision rule, and note checkpoint differs from the archived `stream_tent` checkpoint).
 - **Per-segment $\eta^\star$ check** (`scripts/segment_vs_curvature.py`, `c=2.0` vs `c=0.5`, seed 0, `results/curvature/curv_lanczos/curvature.csv`): 8 of 15 segments sit above their local $\eta^\star$; mean cycle-0 excess error is `0.1801` above local $\eta^\star$ vs `0.2388` below, with `Spearman(excess, lambda_max) = -0.13` vs `Spearman(excess, segment index) = 0.97`. Extra degradation at larger step sizes tracks accumulated drift over steps, not local source-weight curvature.
-- **Toy-vs-real comparison** (`scripts/compare_toy_real.py` -> `results/stream_tent/toy_vs_real/toy_vs_real.png` and `toy_vs_real_summary.json`): qualitative agreement on rich-get-richer marginal collapse vs IM stability, while showing the $\eta^\star$ scale gap (`58.2–9500` toy bias-only vs `0.29–0.81` ResNet-18 BN params).
+- **Toy-vs-real comparison** (`scripts/compare_toy_real.py` -> `results/stream_tent/toy_vs_real/toy_vs_real.png` and `toy_vs_real_summary.json` — result files not committed in this repo): qualitative agreement on rich-get-richer marginal collapse vs IM stability, while showing the $\eta^\star$ scale gap (`58.2–9500` toy bias-only vs `0.29–0.81` ResNet-18 BN params).
 - **Additional baselines & dataset/stream support:** implemented `EATA` (`src/tta/eata.py`), `SAR` (`src/tta/sar.py`), `CoTTA` (`src/tta/cotta.py`), and `RoTTA` (`src/tta/rotta.py`); added `CIFAR-100-C`, `ImageNet-C`, `ImageNet-R/Sketch`, `CCC`, and Dirichlet imbalanced stream support (`src/data/corruptions.py`, `src/data/stream.py`, `src/models/loader.py`, `configs/baselines_*.yaml`, `configs/stream_imbalanced.yaml`).
-- **CIFAR-10-C baselines & proposed algorithm (`configs/baselines_cifar10c.yaml`, seed 0, 10 cycles, severity 5):**
-  - `eata`: overall `0.2255`, last-cycle `0.2250`, collapsed `0/1`
-  - `sar`: overall `0.2224`, last-cycle `0.2218`, collapsed `0/1`
-  - `rotta`: overall `0.2023`, last-cycle `0.1931`, collapsed `0/1`
-  - `cotta` (`n_aug=2`): overall `0.2555`, last-cycle `0.2919`, collapsed `0/1`
-  - **`stable_tta` (`StaBLE-TTA v2`, Ours):** overall **`0.1691`** (`83.09%` acc), last-cycle **`0.1694`** (`83.06%` acc), collapsed `0/1` (#1 lowest error across all tested methods; +1.42% over v1 `0.1833`).
-- **Extended benchmarks completed (2026-12-09, seed 0):**
-  - **CIFAR-100-C** (`results/baselines_cifar100c/`, ResNet-18 CIFAR-100 `73.85%` clean acc, 2 cycles, sev 5): `source 0.6920`, `tent 0.7025` (last cycle `0.8986`), `bn_adapt 0.4914`, `eata 0.4564`, `tent_im_lam1 0.4320`, `tent_im_lam1_T250 0.4303`, **`stable_tta v2 0.4078`** (`59.22%` acc, #1).
-  - **CCC continual schedule** (`results/stream_ccc/`, 4 cycles, sev `1..5..2`): `bn_adapt 0.1579`, `tent 0.2417` (last cycle `0.3190`), `tent_im_lam1 0.1565`, **`stable_tta v2 0.1227`** (`87.73%` acc, #1).
-  - **Class-imbalanced CIFAR-10-C** (`results/stream_imbalanced/`, Dirichlet $\alpha=0.5$, 3 cycles): **`stable_tta v2 0.2886`** (`71.14%` acc, #1), `rotta 0.3125`, `eata 0.3622`, `bn_adapt 0.3622`, `tent_im_lam1 0.6049`, `tent 0.7124`.
-- **Presentation, Reports & Live Demo:**
+- **Earlier baseline and extended-benchmark runs (superseded / no committed result files in this repo):**
+  - Earlier EATA CIFAR-10-C runs used `d_margin=0.05` and clean test-data Fisher (`train=False`) and are **superseded** by `results/rdumb_fixed_cifar10c/aggregate.csv` and `results/rdumb_long_cifar10c/aggregate.csv` (see top section).
+  - Uncommitted runs for `baselines_cifar10c`, `baselines_cifar100c`, `stream_ccc`, and `stream_imbalanced` are omitted here because their result files are not committed to this repository.
+- **Presentation, Reports & Live Demo:** *These documents predate the corrected comparison; their EATA numbers and StaBLE-TTA ranking are superseded.*
   - Professor-format Word Report: `paper/MVI_Lab_CS1503_Project_Report.docx`
   - Professor-format PDF Report: `paper/MVI_Lab_CS1503_Project_Report.pdf`
   - Professor-format PowerPoint (`10` MVI Lab slides): `paper/MVI_Lab_CS1503_Presentation.pptx` (also synced to `paper/presentation.pptx`)
