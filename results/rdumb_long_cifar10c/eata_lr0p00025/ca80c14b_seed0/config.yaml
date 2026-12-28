@@ -1,0 +1,39 @@
+compute:
+  deterministic: true
+  device: auto
+  input_layout: nchw
+data:
+  dataset: cifar10c
+  root: data_cache/CIFAR-10-C
+experiment:
+  name: rdumb_long_cifar10c/eata_lr0p00025
+  results_dir: results
+method: eata_lr0p00025
+metrics:
+  collapse_patience: 5
+  collapse_top_frac: 0.9
+  ema_decay: 0.9
+model:
+  checkpoint: checkpoints/resnet18_cifar10_seed0.pt
+  models_dir: models
+  name: null
+  num_classes: 10
+  source: checkpoint
+seed: 0
+stream:
+  batch_size: 64
+  max_steps: null
+  num_corruptions: 15
+  num_cycles: 10
+  severity: 5
+  shuffle: true
+tta:
+  d_margin: 0.4
+  e_margin: 0.9210340371976183
+  fisher_alpha: 1.0
+  fisher_samples: 2000
+  kind: eata
+  lr: 0.00025
+  momentum: 0.9
+  optimizer: sgd
+  steps: 1

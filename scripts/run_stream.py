@@ -50,34 +50,33 @@ def git_commit() -> str | None:
 def _maybe_init_eata_fishers(
     tta: object,
     cfg: dict,
+    tta_cfg: dict,
     base_model: torch.nn.Module,
     device: torch.device,
     log,
 ) -> None:
-    """Populate diagonal BN Fisher weights for EATA from clean CIFAR-10/100 test batches if cached."""
+    """Populate diagonal BN Fisher weights for EATA from clean CIFAR-10/100 training batches (no test overlap)."""
     inner = tta.inner if isinstance(tta, PeriodicReset) else tta
     if not isinstance(inner, EATA) or inner.fisher_alpha <= 0.0 or inner.fishers:
         return
     dataset = str(cfg.get("data", {}).get("dataset", "cifar10c")).lower().replace("-", "").replace("_", "")
     if dataset not in ("cifar10c", "cifar100c"):
         return
-    try:
-        from torchvision.datasets import CIFAR10, CIFAR100
-        root = Path(cfg["data"]["root"]).parent
-        ds_cls = CIFAR10 if dataset == "cifar10c" else CIFAR100
-        ds = ds_cls(str(root), train=False, download=False)
-        n_imgs = min(len(ds.data), int(cfg.get("tta", {}).get(inner.name, {}).get("fisher_samples", 2000)))
-        bs = int(cfg["stream"]["batch_size"])
-        batches = []
-        for i in range(0, n_imgs, bs):
-            xb = torch.from_numpy(ds.data[i:i + bs]).permute(0, 3, 1, 2).contiguous().to(device).float().div_(255.0)
-            batches.append(xb)
-        if batches:
-            fishers = compute_bn_fisher(copy.deepcopy(base_model), batches)
-            inner.fishers = {k: v.to(device) for k, v in fishers.items()}
-            log.info("EATA: computed BN Fisher on %d clean %s test samples (%d batches)", n_imgs, dataset, len(batches))
-    except Exception as exc:
-        log.info("EATA: skipping clean Fisher warmup (%s); running without Fisher anchor", exc)
+    from torchvision.datasets import CIFAR10, CIFAR100
+    root = Path(cfg["data"]["root"]).parent
+    ds_cls = CIFAR10 if dataset == "cifar10c" else CIFAR100
+    ds = ds_cls(str(root), train=True, download=False)
+    n_imgs = min(len(ds.data), int(tta_cfg.get("fisher_samples", 2000)))
+    bs = int(cfg["stream"]["batch_size"])
+    batches = []
+    for i in range(0, n_imgs, bs):
+        xb = torch.from_numpy(ds.data[i:i + bs]).permute(0, 3, 1, 2).contiguous().to(device).float().div_(255.0)
+        batches.append(xb)
+    if not batches:
+        raise RuntimeError(f"No clean {dataset} training images available for EATA Fisher warmup.")
+    fishers = compute_bn_fisher(copy.deepcopy(base_model), batches)
+    inner.fishers = {k: v.to(device) for k, v in fishers.items()}
+    log.info("EATA: computed BN Fisher on %d clean %s TRAINING samples (train=True, %d batches, zero test overlap)", n_imgs, dataset, len(batches))
 
 
 def run_one(cfg: dict, method: str, seed: int, base_model: torch.nn.Module, model_info: dict,
@@ -96,7 +95,11 @@ def run_one(cfg: dict, method: str, seed: int, base_model: torch.nn.Module, mode
     log = get_text_logger(f"run.{method}.{seed}", run_dir / "run.log")
     seed_everything(seed, deterministic=bool(cfg["compute"]["deterministic"]))
     tta = build_method(method, copy.deepcopy(base_model), run_cfg["tta"])
-    _maybe_init_eata_fishers(tta, cfg, base_model, device, log)
+    _maybe_init_eata_fishers(tta, cfg, run_cfg["tta"], base_model, device, log)
+    inner_tta = tta.inner if isinstance(tta, PeriodicReset) else tta
+    is_eata = isinstance(inner_tta, EATA)
+    eata_kept1_total = 0
+    eata_kept2_total = 0
     spec = spec_from_cfg(cfg, seed)
     n_steps = total_steps(spec)
     mcfg = cfg["metrics"]
@@ -117,7 +120,15 @@ def run_one(cfg: dict, method: str, seed: int, base_model: torch.nn.Module, mode
     with RunLogger(run_dir) as rl:
         t_prev = time.perf_counter()
         for batch in iter_stream(spec):
+            if is_eata:
+                prev_k1 = inner_tta.num_samples_update_1
+                prev_k2 = inner_tta.num_samples_update_2
             logits = tta(to_tensor(batch.x, device, layout))
+            if is_eata:
+                cur_k1 = inner_tta.num_samples_update_1
+                cur_k2 = inner_tta.num_samples_update_2
+                eata_kept1_total += cur_k1 if cur_k1 < prev_k1 else (cur_k1 - prev_k1)
+                eata_kept2_total += cur_k2 if cur_k2 < prev_k2 else (cur_k2 - prev_k2)
             lg = logits.float().cpu().numpy()
             if not np.isfinite(lg).all():                 # numerical blow-up: record and stop, do not hide it
                 diverged_step = batch.step
@@ -159,6 +170,8 @@ def run_one(cfg: dict, method: str, seed: int, base_model: torch.nn.Module, mode
             "collapse_rule": {"top_frac_gt": mcfg["collapse_top_frac"], "consecutive_batches": mcfg["collapse_patience"]},
             "input_layout": layout, "deterministic": bool(cfg["compute"]["deterministic"]),
             "tta_cfg": run_cfg["tta"], "n_resets": getattr(tta, "n_resets", 0),
+            "eata_kept1_frac": (eata_kept1_total / max(1, sum(cnt.values()))) if is_eata else None,
+            "eata_kept2_frac": (eata_kept2_total / max(1, sum(cnt.values()))) if is_eata else None,
             "n_adapted_params": tta.n_adapted_params, "seconds": seconds,
             "step_seconds_first5_mean": float(np.mean(step_times[:5])) if step_times else None,
             "step_seconds_median": float(np.median(step_times)) if step_times else None,
