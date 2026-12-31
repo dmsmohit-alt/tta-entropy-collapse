@@ -1,0 +1,59 @@
+{
+  "collapse_rule": {
+    "consecutive_batches": 5,
+    "top_frac_gt": 0.9
+  },
+  "collapsed": false,
+  "cuda": "13.0",
+  "deterministic": true,
+  "diverged_step": null,
+  "eata_kept1_frac": 0.9128271901709402,
+  "eata_kept2_frac": 0.6687032585470085,
+  "err_by_cycle": [
+    0.3904647435897436,
+    0.38830128205128206,
+    0.41440304487179486
+  ],
+  "err_last_cycle": 0.41440304487179486,
+  "final_H_bar_batch": 2.2450262919279544,
+  "final_H_bar_ema": 2.251216518894066,
+  "final_acc_last_cycle": 0.5855969551282052,
+  "git_commit": "eae4c61de54463ddb37247614601838e333a50d0",
+  "input_layout": "nchw",
+  "max_top_frac": 0.390625,
+  "mean_top_frac_last_cycle": 0.2006877670940171,
+  "method": "eata_lr0p00025",
+  "model": {
+    "arch": "ResNet18CIFAR",
+    "clean_test_acc_at_training": 0.94,
+    "num_classes": 10,
+    "path": "checkpoints/resnet18_cifar10_seed0.pt",
+    "sha256": "22dcb1faec497001c28d79af1f726b8dd565cb8a1e5b75a6146029b3316904e3",
+    "source": "checkpoint"
+  },
+  "n_adapted_params": 9600,
+  "n_resets": 0,
+  "overall_err": 0.3977230235042735,
+  "peak_cuda_mem_mb": 531.16015625,
+  "seconds": 355.35835003852844,
+  "seed": 1,
+  "step_seconds_first5_mean": 0.06835545140002068,
+  "step_seconds_mean_after_first5": 0.050608115422950836,
+  "step_seconds_median": 0.05049679100011417,
+  "steps_done": 7020,
+  "steps_planned": 7020,
+  "time_to_collapse_detect": null,
+  "time_to_collapse_start": null,
+  "torch": "2.11.0+cu130",
+  "tta_cfg": {
+    "d_margin": 0.4,
+    "e_margin": 0.9210340371976183,
+    "fisher_alpha": 1.0,
+    "fisher_samples": 2000,
+    "kind": "eata",
+    "lr": 0.00025,
+    "momentum": 0.9,
+    "optimizer": "sgd",
+    "steps": 1
+  }
+}
